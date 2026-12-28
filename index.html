@@ -79,7 +79,7 @@ h1{font-size:28px}main>header .row{width:100%}main>header button{flex:1;padding-
 .row,.tools{gap:8px}#cards small,#stats{font-size:13px}
 nav select,nav input{padding:8px}dialog{padding:16px}
 form .row:has(label:nth-child(3)){display:grid;grid-template-columns:1fr 1fr 1fr}
-form label{font-size:13px}footer button{font-size:14px;padding-inline:8px}
+form .costs:has(label:nth-child(3)){grid-template-columns:1fr 1fr}form label{font-size:13px}footer button{font-size:14px;padding-inline:8px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}button:active{transform:none}}
 </style>
@@ -89,16 +89,16 @@ form label{font-size:13px}footer button{font-size:14px;padding-inline:8px}
 <nav aria-label="Trade filters"><input type="search" placeholder="Search items, stats or batches" id="query" aria-label="Search trades"><select id="kind" aria-label="Item"></select><select id="state" aria-label="Status"><option value="">All statuses</option><option>Held</option><option>Listed</option><option>Sold</option></select></nav>
 <table aria-label="Item trades"><thead><tr><th>Item and batch</th><th>Corruption</th><th>Buy price</th><th>Status</th><th>List or sale price</th><th>P&amp;L (div)</th><th>Action</th></tr></thead><tbody id="ledger"></tbody></table>
 <footer><small id="storage">Trades are saved in this browser. Export a backup before switching devices.</small><div class="row"><button id="backup">Export backup</button><button id="restore">Import backup</button><input hidden id="file" type="file" accept=".json"></div></footer>
-<details><summary>How totals and backups work</summary><p>Totals follow your filters. Realised profit deducts the cost of sold items only. Projected profit includes listed prices and excludes unpriced holdings and their costs. Investment includes every selected purchase and Vaal Orb. Each trade uses its saved exchange rates.</p><p>Moving from the offline tracker? Export a backup there, then select Import backup here. Import replaces the current ledger. Your trades stay in this browser.</p></details></main>
+<details><summary>How totals and backups work</summary><p>Totals follow your filters. Realised profit deducts the cost of sold items only. Projected profit includes listed prices and excludes unpriced holdings and their costs. Investment includes every selected purchase, Vaal Orb, Armourer's Scrap and Blacksmith's Whetstone. Each trade uses its saved exchange rates.</p><p>Moving from the offline tracker? Export a backup there, then select Import backup here. Import replaces the current ledger. Your trades stay in this browser.</p></details></main>
 <dialog id="editor" aria-labelledby="heading"><form id="trade"><header><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">✕</button></header>
 <label>Copy an item with Ctrl+C in game and paste it here.<textarea id="raw" rows="5" placeholder="Paste one item, or enter its name below"></textarea></label><small id="parsed" aria-live="polite"></small>
 <label>Item name<input id="item" required pattern=".*\S.*" list="names"><datalist id="names"></datalist></label>
 <div class="row"><label>Batch<input id="batch" placeholder="Optional"></label><label>Sockets before<input id="base" type="number" min="0" max="9" step="1" placeholder="Unknown"></label><label>Outcome<select id="outcome"><option>Unrolled</option><option>Extra socket</option><option>Added modifier</option><option>Stat reroll</option><option>No change</option><option>Reroll or no change</option><option>Other / unknown</option></select></label></div>
-<div class="row"><label>Buy price<input type="number" min="0" required step="any" id="buy"></label><label>Currency<select id="bc"><option>Div</option><option>Chaos</option></select></label><label>Vaals used<input type="number" min="0" required id="vaals"></label></div>
+<div class="row costs"><label>Buy price<input type="number" min="0" required step="any" id="buy"></label><label>Currency<select id="bc"><option>Div</option><option>Chaos</option></select></label><label>Vaals used<input type="number" min="0" required id="vaals"></label><label><span id="qualityTitle">Quality used</span><input type="number" min="0" step="1" id="q" placeholder="0"></label></div>
 <div class="row"><label>Status<select id="status"><option>Held</option><option>Listed</option><option>Sold</option></select></label><label id="priceLabel"><span id="priceTitle">Sale price</span><input type="number" min="0" step="any" id="price"></label><label>Currency<select id="sc"><option>Div</option><option>Chaos</option></select></label></div>
-<details><summary>Trade rates and notes</summary><div class="row"><label>Chaos per div<input id="cr" type="number" min="0.000001" step="any" required></label><label>Vaals per div<input id="vr" type="number" min="0.000001" step="any" required></label></div><label>Notes<input id="note"></label></details>
+<details><summary>Trade rates and notes</summary><div class="row"><label>Chaos per div<input id="cr" type="number" min="0.000001" step="any" required></label><label>Vaals per div<input id="vr" type="number" min="0.000001" step="any" required></label><label><span id="qualityRate">Quality per div</span><input id="qr" type="number" min="0.000001" step="any"></label></div><label>Notes<input id="note"></label></details>
 <div id="preview" aria-live="polite"></div><header><button id="remove" type="button" class="neg">Delete</button><button class="primary" id="save">Save item</button></header></form></dialog>
-<dialog id="settings" aria-label="Exchange rates"><form id="rateForm"><h2>Exchange rates</h2><small>Defaults for new trades. Existing trades keep their own rates.</small><label>Chaos per divine<input type="number" min="0.000001" step="any" required id="chaos"></label><label>Vaals per divine<input type="number" min="0.000001" step="any" required id="vaal"></label><header><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save rates</button></header></form></dialog>
+<dialog id="settings" aria-label="Exchange rates"><form id="rateForm"><h2>Exchange rates</h2><small>Defaults for new trades. Existing trades keep their own rates.</small><label>Chaos per divine<input type="number" min="0.000001" step="any" required id="chaos"></label><label>Vaals per divine<input type="number" min="0.000001" step="any" required id="vaal"></label><label>Armourer's Scraps per divine<input type="number" min="0.000001" step="any" required id="scraps"></label><label>Blacksmith's Whetstones per divine<input type="number" min="0.000001" step="any" required id="stones"></label><header><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save rates</button></header></form></dialog>
 <style>
 #tooltip{position:fixed;z-index:99;width:min(550px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;background:rgba(3,3,4,.965);border:1px solid #59412a;color:#dfdcd2;box-shadow:0 9px 35px #000b,0 0 0 2px #070707;text-align:center;font:small-caps 17px/1.2 Georgia,serif;overflow-wrap:anywhere;text-shadow:0 1px 2px #000;--tone:#ec8739}
 #tooltip .crown{background:#211a14;border-block:1px solid #9a6946;padding:8px 16px;font-size:22px;line-height:1.1}
@@ -112,11 +112,23 @@ form label{font-size:13px}footer button{font-size:14px;padding-inline:8px}
 <aside id="tooltip" hidden role="tooltip"></aside>
 
 <script>
-const $=id=>document.getElementById(id),key='poe2-profit-tracker-v1',hammer='The Hammer of Faith',shield="Chernobog’s Pillar",monarch='The Hallowed Monarch',defaults={cr:23.65,vr:82};
+const $=id=>document.getElementById(id),key='poe2-profit-tracker-v1',hammer='The Hammer of Faith',shield="Chernobog’s Pillar",monarch='The Hallowed Monarch',defaults={cr:23.65,vr:82,ar:124,wr:147};
 // Sockets each unique normally has when it is bought for corrupting.
 const usualSockets={[hammer]:3,[shield]:2,[monarch]:1};
 function initial(){return {...defaults,rows:[]}}
-const cost=r=>r.buy/(r.bc==='Div'?1:r.cr)+r.vaals/r.vr,sale=r=>r.price/(r.sc==='Div'?1:r.cr),profit=r=>sale(r)-cost(r);
+const qualityCost=r=>r.q>0&&r.qr>0?r.q/r.qr:0;
+// Scraps improve armour, whetstones improve martial weapons. Other items use neither.
+function qualityKind(name,raw=''){
+ if(name===hammer)return 'whetstone';
+ if(name===shield||name===monarch)return 'scrap';
+ const type=(raw.match(/^Item Class:\s*(.+)$/im)?.[1]||name).toLowerCase();
+ if(/wand|sceptre|quiver|(^|\s)(staff|staves)/.test(type))return '';
+ if(/helm|glove|boot|body armour|shield|buckler|foci|focus/.test(type))return 'scrap';
+ if(/hammer|mace|maul|sword|axe|bow|spear|flail|dagger|claw|quartersta|talisman/.test(type))return 'whetstone';
+ return ''
+}
+const qualityOf=raw=>Number(raw.match(/^Quality[^:\n]*:\s*\+?(\d+)%/im)?.[1]||0);
+const cost=r=>r.buy/(r.bc==='Div'?1:r.cr)+r.vaals/r.vr+qualityCost(r),sale=r=>r.price/(r.sc==='Div'?1:r.cr),profit=r=>sale(r)-cost(r);
 function totals(rows){let sold=rows.filter(r=>r.status==='Sold'),listed=rows.filter(r=>r.status==='Listed'),rolled=rows.filter(r=>r.vaals>0),sum=(rs,f)=>rs.reduce((a,r)=>a+f(r),0);return {spent:sum(rows,cost),revenue:sum(sold,sale),real:sum(sold,profit),projected:sum(sold,profit)+sum(listed,profit),stock:sum(listed,sale),n:sold.length,l:listed.length,h:rows.length-listed.length-sold.length,hits:rolled.filter(r=>r.outcome==='Extra socket').length,rolls:rolled.length}}
 function parse(raw){let lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),i=lines.findIndex(x=>/^Rarity:/i.test(x)),name=lines[i+1]||'',s=lines.find(x=>/^Sockets:/i.test(x)),count=s?s.slice(s.indexOf(':')+1).trim().split(/[\s-]+/).filter(Boolean).length:0;
 if(/hammer of faith/i.test(name)) name=hammer;if(/chernobog.s pillar/i.test(name))name=shield;if(/hallowed monarch/i.test(name))name=monarch;
@@ -163,7 +175,10 @@ function socketsBefore(name,count){const usual=usualSockets[name]||0;return usua
 const baseOf=r=>r.base||socketsBefore(parse(r.raw).name||r.item,parse(r.raw).count);
 const detected=r=>r.raw?detect(r.raw,baseOf(r),r.before):{outcome:'',detail:''};
 // Fill in results for saved trades that were left as unknown.
-function upgrade(data){for(const r of data.rows)if(r.outcome==='Other / unknown'&&r.raw&&parse(r.raw).corrupted)r.outcome=detected(r).outcome;return data}
+function upgrade(data){
+ for(const k of ['ar','wr'])if(!(Number.isFinite(data[k])&&data[k]>0))data[k]=defaults[k];
+ for(const r of data.rows)if(!(Number.isFinite(r.q)&&r.q>=0&&Number.isFinite(r.qr)&&r.qr>0)){delete r.q;delete r.qr}
+ for(const r of data.rows)if(r.outcome==='Other / unknown'&&r.raw&&parse(r.raw).corrupted)r.outcome=detected(r).outcome;return data}
 const fmt=x=>x.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}),signed=x=>(x>0?'+':'')+fmt(x),colour=x=>x<0?'neg':'pos',esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 let db=initial(),editing=-1;
 try{let v=localStorage.getItem(key);if(v)db=upgrade(JSON.parse(v))}catch{$('warning').textContent='Storage unavailable. Export a backup before closing.'}
@@ -195,6 +210,7 @@ function itemIcon(r){
  const kind=/shield|buckler/.test(type)?'shield':/bow|quiver/.test(type)?'bow':/sword|axe|mace|hammer|staff|staves|spear|dagger|wand|sceptre/.test(type)?'weapon':/helmet|helm/.test(type)?'helmet':/body armour|chest/.test(type)?'body':/boot/.test(type)?'boot':/ring|amulet/.test(type)?'ring':/belt/.test(type)?'belt':/gem|jewel/.test(type)?'gem':'item';
  return '<svg aria-hidden="true" class="itemIcon" width="40" height="48" viewBox="0 0 40 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path transform="translate(8 12)" d="'+outlines[kind]+'"/></svg>'
 }
+function qualityWords(r){const kind=qualityKind(r.item,r.raw)||'quality use';return r.q+' '+kind+(r.q===1?'':'s')}
 function detailOf(r){const d=detected(r);return d.detail&&d.outcome===r.outcome?'<small class="rolled">'+esc(d.detail)+'</small>':''}
 function render(){hideCard();
 let k=$('kind').value,opts=[...new Set(db.rows.map(r=>r.item))].sort().map(n=>'<option>'+esc(n)+'</option>').join('');
@@ -203,26 +219,30 @@ let q=$('query').value.toLowerCase().trim(),shown=db.rows.map((r,i)=>({r,i})).fi
 const metrics=[
  ['Projected P&L',signed(t.projected),t.l+' listed, '+t.h+' held'],
  ['Realised P&L',signed(t.real),t.n+' sold'],
- ['Invested',fmt(t.spent),'Includes Vaal Orbs'],
+ ['Invested',fmt(t.spent),'Includes Vaals and quality'],
  ['Sales received',fmt(t.revenue),fmt(t.stock)+' div listed'],
  ['Extra sockets',t.rolls?(100*t.hits/t.rolls).toFixed(1)+'%':'—',t.hits+' of '+t.rolls+' items']
 ];
 $('cards').innerHTML=metrics.map(([title,x,sub],i)=>'<section><small>'+title+'</small><b>'+x+(i<4?' <span>div</span>':'')+'</b><small>'+sub+'</small></section>').join('');
-$('stats').textContent='1 div = '+db.cr+' chaos or '+db.vr+' Vaal Orbs';
+$('stats').textContent='1 div = '+db.cr+' chaos, '+db.vr+' Vaals, '+db.ar+' scraps or '+db.wr+' whetstones';
 $('count').textContent=shown.length===db.rows.length?shown.length:shown.length+' of '+db.rows.length;
 $('ledger').innerHTML=shown.map(({r,i})=>`
 <tr data-i="${i}">
  <td><span class="inspect" role="button" tabindex="0" aria-label="${esc(r.item)}">${itemIcon(r)}<span><span class="itemTitle">${esc(r.item)}</span><small>${esc(r.batch)}</small></span></span></td>
  <td>${esc(r.outcome)}${detailOf(r)}<small>${esc(r.note)}</small></td>
- <td><small class="mini">Buy</small>${r.buy} ${r.bc.toLowerCase()}</td>
+ <td><small class="mini">Buy</small>${r.buy} ${r.bc.toLowerCase()}${r.q>0?'<small>+ '+qualityWords(r)+'</small>':''}</td>
  <td class="${r.status==='Sold'?'sold':''}">${r.status}</td>
  <td><small class="mini">${r.status==='Sold'?'Sale':'Listing'}</small>${r.status==='Held'?'—':r.price+' '+r.sc.toLowerCase()}</td>
  <td class="${colour(profit(r))}"><small class="mini">P&amp;L (div)</small>${r.status==='Held'?'—':signed(profit(r))}</td>
  <td><button>${r.status==='Sold'?'Edit':'Sell'}</button></td>
 </tr>`).join('')||'<tr><td id="empty" colspan="7">'+(db.rows.length?'No trades match these filters.':'Add your first item or import a saved backup.')+'</td></tr>'}
 const fields=['item','raw','buy','bc','price','sc','vaals','cr','vr','note','batch','outcome','status'],nums=['buy','price','vaals','cr','vr'];
-function read(){return Object.fromEntries(fields.map(k=>[k,nums.includes(k)?Number($(k).value):$(k).value.trim()]))}
-function preview(){let r=read(),held=r.status==='Held';$('price').disabled=$('sc').disabled=held;$('price').required=!held;$('priceTitle').textContent=r.status==='Listed'?'List price':'Sale price';$('preview').textContent='Cost '+fmt(cost(r))+' div'+(held||!$('price').value?'':' / '+(r.status==='Sold'?'Realised':'Projected')+' P&L '+signed(profit(r))+' div');$('save').textContent=r.status==='Sold'?'Save sale':'Save item'}
+function read(){
+ const r=Object.fromEntries(fields.map(k=>[k,nums.includes(k)?Number($(k).value):$(k).value.trim()]));
+ if(!$('q').disabled&&$('q').value!==''&&$('qr').valueAsNumber>0){r.q=$('q').valueAsNumber;r.qr=$('qr').valueAsNumber}
+ return r
+}
+function preview(){syncQuality();let r=read(),held=r.status==='Held';$('price').disabled=$('sc').disabled=held;$('price').required=!held;$('priceTitle').textContent=r.status==='Listed'?'List price':'Sale price';$('preview').textContent='Cost '+fmt(cost(r))+' div'+(r.q>0?' including '+fmt(qualityCost(r))+' for '+qualityWords(r):'')+(held||!$('price').value?'':' / '+(r.status==='Sold'?'Realised':'Projected')+' P&L '+signed(profit(r))+' div');$('save').textContent=r.status==='Sold'?'Save sale':'Save item'}
 function listingFromText(raw){
  const note=raw.split(/\r?\n/).map(line=>line.trim()).find(line=>/^Note:\s*~(?:b\/o|price)\b/i.test(line));
  if(!note)return null;
@@ -253,9 +273,44 @@ function fillListing(raw){
  return 'Listing detected at '+listing.price+' '+listing.currency.toLowerCase()+'.';
 }
 for(const field of ['price','sc','status'])$(field).addEventListener('input',()=>{beforeListing=null});
-let beforeText='',baseTyped=false;
+let beforeText='',baseTyped=false,startQuality=null,qualitySet=false,shownKind=null;
+function syncQuality(){
+ const kind=qualityKind($('item').value.trim(),$('raw').value);
+ if(kind===shownKind)return;
+ const first=shownKind===null;shownKind=kind;
+ $('q').disabled=$('qr').disabled=!kind;
+ $('qualityTitle').textContent=kind==='scrap'?'Scraps used':kind==='whetstone'?'Whetstones used':'Quality used';
+ $('qualityRate').textContent=kind==='scrap'?'Scraps per div':kind==='whetstone'?'Whetstones per div':'Quality per div';
+ if(!first||!$('qr').value)$('qr').value=kind==='scrap'?db.ar:kind==='whetstone'?db.wr:'';
+ if(!kind)$('q').value='';
+}
+// Two uncorrupted copies with the same rolls are the same item, before and after adding quality.
+function sameItem(a,b){
+ if(!a||parse(a).name!==parse(b).name)return false;
+ const x=readMods(a).own,y=readMods(b).own;
+ return x.size===y.size&&[...x].every(([k,v])=>y.get(k)===v)
+}
+// High-level uniques gain 1% per use, so uses equal the quality added.
+function fillQuality(raw,p){
+ syncQuality();
+ const current=qualityOf(raw);
+ if(!p.corrupted&&!sameItem(beforeText,raw))startQuality=current;
+ if(!shownKind||qualitySet)return '';
+ const name=shownKind+'s';
+ if(!p.corrupted){
+   const uses=Math.max(20,current)-startQuality;
+   $('q').value=Math.max(0,uses);
+   return uses>0?'Counting '+uses+' '+name+' to go from '+startQuality+'% to '+Math.max(20,current)+'% quality.':'';
+ }
+ if(startQuality!==null){$('q').value=Math.max(0,current-startQuality);return ''}
+ if(editing>=0)return '';
+ $('q').value=current;
+ return current?'Counting '+current+' '+name+', assuming it started at 0% quality.':'';
+}
+$('q').addEventListener('input',()=>{qualitySet=$('q').value!==''});
 function openTrade(i=-1,sell=false){beforeListing=null;editing=i;let r=db.rows[i]||{bc:'Div',sc:'Div',status:'Held',outcome:'Unrolled',vaals:0,cr:db.cr,vr:db.vr};fields.forEach(k=>$(k).value=r[k]??'');
  const saved=parse(r.raw||'');beforeText=r.before||(saved.name&&!saved.corrupted?r.raw:'');baseTyped=!!r.base;
+ startQuality=beforeText?qualityOf(beforeText):null;qualitySet=r.q!==undefined;shownKind=null;$('q').value=r.q??'';$('qr').value=r.qr??'';
  $('base').value=r.base||(beforeText?parse(beforeText).count:r.raw?baseOf(r):usualSockets[r.item])||'';
  if(r.status==='Held')$('price').value='';if(sell)$('status').value='Sold';$('heading').textContent=i<0?'Add item':sell?'Record sale':'Edit trade';$('remove').hidden=i<0;$('parsed').textContent='';preview();$('editor').showModal();$(i<0?'raw':sell?'price':'item').focus()}
 $('add').onclick=()=>openTrade();$('ledger').onclick=e=>{let tr=e.target.closest('[data-i]');if(tr)openTrade(+tr.dataset.i,e.target.textContent==='Sell')};
@@ -263,6 +318,8 @@ $('raw').oninput=()=>{
  const raw=$('raw').value, p=parse(raw);
  const listingInfo=fillListing(raw);
  if(p.name)$('item').value=p.name;
+ if(p.corrupted&&beforeText&&parse(beforeText).name!==p.name)startQuality=null;
+ const qualityInfo=p.name?fillQuality(raw,p):'';
  if(p.name&&!p.corrupted){
    beforeText=raw;baseTyped=false;$('base').value=p.count||'';
    $('outcome').value='Unrolled';$('vaals').value=0;
@@ -272,7 +329,7 @@ $('raw').oninput=()=>{
    else if(!baseTyped)$('base').value=socketsBefore(p.name,p.count)||'';
    if(!$('vaals').valueAsNumber)$('vaals').value=1;
  }
- showDetected(listingInfo);
+ showDetected([qualityInfo,listingInfo].filter(Boolean).join(' '));
 };
 function showDetected(listingInfo=''){
  const raw=$('raw').value,p=parse(raw);let message='';
@@ -293,8 +350,8 @@ $('trade').oninput=preview;$('trade').onsubmit=e=>{e.preventDefault();let r=read
 persist()};
 $('remove').onclick=()=>{if(confirm('Delete this trade from the ledger?')){db.rows.splice(editing,1);$('editor').close();persist()}};
 for(let k of ['query','state','kind'])$(k).oninput=render;
-$('rates').onclick=()=>{$('chaos').value=db.cr;$('vaal').value=db.vr;$('settings').showModal()};
-$('rateForm').onsubmit=e=>{e.preventDefault();db.cr=+$('chaos').value;db.vr=+$('vaal').value;$('settings').close();persist()};
+$('rates').onclick=()=>{$('chaos').value=db.cr;$('vaal').value=db.vr;$('scraps').value=db.ar;$('stones').value=db.wr;$('settings').showModal()};
+$('rateForm').onsubmit=e=>{e.preventDefault();db.cr=+$('chaos').value;db.vr=+$('vaal').value;db.ar=+$('scraps').value;db.wr=+$('stones').value;$('settings').close();persist()};
 $('backup').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='vaal-ledger-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $('restore').onclick=()=>$('file').click();$('file').onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(![v.cr,v.vr].every(x=>Number.isFinite(x)&&x>0)||!Array.isArray(v.rows)||!v.rows.every(r=>fields.every(k=>nums.includes(k)?Number.isFinite(r[k])&&r[k]>=0:typeof r[k]==='string')&&r.cr&&r.vr&&['Div','Chaos'].includes(r.bc)&&['Div','Chaos'].includes(r.sc)&&['Held','Listed','Sold'].includes(r.status)))throw Error();if(confirm('Replace current trades with '+v.rows.length+' backed-up trades?')){db=upgrade(v);persist()}}catch{alert('Invalid Vaal Ledger backup. No trades imported.')}e.target.value=''};
 function itemCard(r){
