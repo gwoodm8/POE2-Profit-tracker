@@ -222,7 +222,6 @@ $('raw').oninput=()=>{
 };
 $('outcome').onchange=()=>{if($('outcome').value==='Unrolled')$('vaals').value=0;else if(!$('vaals').valueAsNumber)$('vaals').value=1;preview()};
 $('trade').oninput=preview;$('trade').onsubmit=e=>{e.preventDefault();let r=read();if(editing<0)db.rows.unshift(r);else db.rows[editing]=r;$('editor').close();
-if(editing<0) $('query').value=$('state').value=$('kind').value='';
 persist()};
 $('remove').onclick=()=>{if(confirm('Delete this trade from the ledger?')){db.rows.splice(editing,1);$('editor').close();persist()}};
 for(let k of ['query','state','kind'])$(k).oninput=render;
