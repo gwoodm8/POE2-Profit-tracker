@@ -1,36 +1,106 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Vaal Ledger · PoE 2</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>PoE 2 profit tracker</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101416;color:#edece5;font:15px/1.45 system-ui;color-scheme:dark;--line:#32393c;--gold:#edc080}main{max-width:1160px;margin:auto;padding:28px 4%}header,nav,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer{justify-content:space-between}h1,h2{font:normal 32px Georgia;margin:0}h2{font-size:24px}small,label,summary{color:#a9b3b8;font-size:13px}small{display:block}button,input,select,textarea{color:inherit;background:#181e21;border:1px solid #394347;border-radius:7px;padding:10px 12px;font:inherit;min-width:0}button,summary,select{cursor:pointer}button:hover,tr:hover{background:#282e31}button:hover{border-color:var(--gold)}.primary{background:var(--gold);color:#21190e;font-weight:650}.primary:hover{background:#ffda9c}strong,.gold{color:var(--gold)}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0 18px}.cards section{background:linear-gradient(135deg,#20272a,#171d20);border:1px solid var(--line);padding:17px;border-radius:10px}b{font-weight:550}.cards b{display:block;font-size:clamp(20px,2.3vw,30px);margin:6px 0;letter-spacing:-.6px}.pos{color:#7fdbc0}.neg{color:#ff9989}nav{margin:24px 0 12px}nav input{flex:1;min-width:135px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:right;border-bottom:1px solid var(--line);padding:12px 8px;white-space:nowrap}th{color:#a9b3b8;font-weight:500;font-size:13px}td:first-child,th:first-child{text-align:left;white-space:normal}td button{padding:6px 11px;font-size:13px}.badge{background:#2b3034;padding:4px 8px;border-radius:6px;font-size:12px}.icon{display:inline-grid;place-items:center;width:40px;height:40px;background:#38251e;border:1px solid #855039;color:#ffab78;border-radius:50%;font:26px Georgia}dialog{background:#171d20;color:inherit;border:1px solid #475255;padding:23px;width:min(530px,96%);border-radius:14px}dialog::backdrop{background:#000b}form{display:grid;gap:15px}label{display:grid;gap:5px;flex:1}label input,label select,textarea{width:100%;font-size:15px;color:#eee}textarea{resize:vertical;font:13px monospace}footer{margin-top:22px}details{margin:12px 0}summary:hover{color:white}#warning{color:#ffb09d}#preview{font-variant-numeric:tabular-nums}#stats{display:flex;flex-wrap:wrap;gap:7px 22px}#stats span{color:#c1c8ca}#stats b{color:#fff}#ledger tr{cursor:pointer}#ledger tr:focus-visible{outline:2px solid var(--gold)}
-@media(max-width:760px){.cards{grid-template-columns:1fr 1fr;gap:7px}.cards section{padding:11px}main{padding:16px 3%}th:nth-child(3),td:nth-child(3),th:nth-child(5),td:nth-child(5){display:none}td,th{padding:10px 4px;font-size:13px}td small{font-size:11px}nav select{max-width:46%}nav input{flex-basis:100%}h1{font-size:25px}header .row{gap:6px}.icon{width:32px;height:32px}button{padding:9px}dialog{padding:15px}}
+:root{color-scheme:dark;--ink:#f4f6f9;--mute:#b5bfcd;--paper:#0c1016;--surface:#151c26;--rule:#313b48;--edge:#738297;--accent:#ffb45e;--fast:180ms;--panel:280ms;--ease:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1200px,100% - 96px);margin:auto;padding:48px 0 64px}
+header,.row,footer,nav,.tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header,footer,.tools{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,3vw,44px);line-height:1.08;font-weight:550;letter-spacing:-.035em}
+h2{font-size:24px;letter-spacing:-.02em;font-weight:550}
+small,label,summary,th,.meta{font-size:14px;font-weight:450;color:var(--mute)}
+small{display:block}summary,button,select{cursor:pointer}
+button,input,textarea,select{border-radius:4px;background:var(--surface);color:var(--ink);border:1px solid var(--edge);font:inherit;line-height:1.5;min-width:0;max-width:100%;padding:8px 16px;min-height:44px;transition:background-color var(--fast) var(--ease),transform var(--fast) var(--ease),border-color var(--fast) var(--ease)}
+button{font-weight:550;background:transparent}button:hover,select:hover{background:#253142;border-color:var(--mute)}
+button:active{transform:scale(.98);transition:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+::placeholder{color:var(--mute);opacity:1}
+.primary{background:var(--accent);color:var(--paper);border-color:transparent;padding-inline:24px}
+.primary:hover{background:#ffcb8e;border-color:transparent}
+.primary:active{background:#eda554}
+#cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px;margin:32px 0;padding:24px 0;border-block:1px solid var(--rule)}
+#cards section{min-width:0;overflow-wrap:anywhere}
+#cards b{display:block;font-size:clamp(24px,2.3vw,34px);font-weight:550;letter-spacing:-.03em;line-height:1.15;margin:8px 0}
+#cards section:first-child b{color:var(--accent)}
+#cards b span{font-size:16px;font-weight:450;letter-spacing:0}
+#stats{color:var(--mute);font-size:14px}
+#count{font-size:14px;color:var(--mute);font-weight:400;letter-spacing:0;margin-left:8px}
+nav{margin:16px 0;gap:8px}nav input{flex:1}nav select{width:20%;min-width:160px;text-overflow:ellipsis}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{padding:8px 16px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule)}
+th{background:var(--surface);line-height:24px}
+td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left;white-space:normal;overflow-wrap:anywhere}
+td:first-child{width:30%;padding-block:16px}
+td:nth-child(2){width:19%;color:var(--mute)}
+td small{font-size:13px}
+td:last-child{width:1%}td button{border-color:transparent;padding:8px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--edge)}
+#ledger tr[data-i]{cursor:pointer;transition:background var(--fast) var(--ease)}
+#ledger tr[data-i]:is(:hover,:focus-within){background:var(--surface)}
+.inspect{font-weight:600;cursor:help}.inspect:hover{text-decoration:underline;text-underline-offset:4px}
+td:nth-child(6){font-weight:600}td.neg,.sold{color:var(--mute)}
+.mini{display:none}#empty{width:auto;padding:32px 16px;text-align:center;color:var(--mute)}
+footer{margin:24px 0 16px}p{max-width:68ch;line-height:1.55;margin-top:16px}
+summary:hover{color:var(--ink)}
+dialog{width:min(560px,100% - 32px);max-width:none;max-height:calc(100dvh - 32px);padding:24px;background:var(--paper);color:var(--ink);border:1px solid var(--edge);border-radius:8px}
+dialog[open]{animation:enter var(--panel) var(--ease)}
+@keyframes enter{from{transform:translateY(8px)}to{transform:translateY(0)}}
+dialog::backdrop{background:#000b}form{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+label{display:grid;gap:4px;min-width:0;flex:1}label :is(input,select,textarea){width:100%;font-size:16px;padding:8px}
+textarea{resize:vertical}form details>*+*{margin-top:8px}
+#parsed:empty{display:none}#preview{padding-top:16px;border-top:1px solid var(--rule)}
+#save{margin-left:auto}#warning:not(:empty){padding-top:16px;font-weight:600}
+@media(max-width:1050px){
+main{width:calc(100% - 48px);padding-top:32px}
+td,th{padding-inline:8px}#cards{gap:16px}
+}
+@media(max-width:900px){
+#cards{grid-template-columns:1fr 1fr;gap:16px;margin:24px 0;padding:16px 0}
+#cards section:last-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;grid-column:1/-1;border-top:1px solid var(--rule);padding-top:16px}
+#cards section:last-child b{font-size:18px;margin:0}
+nav input{flex-basis:100%}nav select{min-width:0;flex:1}
+table,tbody{display:block}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#ledger tr{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:center;gap:4px 8px;border-top:1px solid var(--rule);padding:16px 0}
+td,td:first-child,td:nth-child(2),td:last-child{border:0;padding:0;text-align:left;width:auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+td:first-child{grid-column:1/4;grid-row:1}td:nth-child(2){grid-column:1/4;grid-row:2;font-size:14px}
+td:nth-child(3){grid-column:1;grid-row:3}td:nth-child(4){grid-column:4;grid-row:1;text-align:right}
+td:nth-child(5){grid-column:2;grid-row:3}td:nth-child(6){grid-column:3/5;grid-row:3;text-align:right}
+td:last-child{grid-column:4;grid-row:2;justify-self:end}td button{padding:4px 8px;min-height:36px}
+.mini{display:block;font-weight:400}#empty{grid-column:1/-1}
+}
+@media(max-width:600px){
+main{width:calc(100% - 32px);padding:24px 0 32px}
+h1{font-size:28px}main>header .row{width:100%}main>header button{flex:1;padding-inline:8px}
+.row,.tools{gap:8px}#cards small,#stats{font-size:13px}
+nav select,nav input{padding:8px}dialog{padding:16px}
+form .row:has(label:nth-child(3)){display:grid;grid-template-columns:1fr 1fr 1fr}
+form label{font-size:13px}footer button{font-size:14px;padding-inline:8px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}button:active{transform:none}}
 </style>
-<main><header><div class="row"><span class="icon">V</span><div><h1>Vaal Ledger</h1><small>Path of Exile 2 · Corruption tracker</small></div></div><div class="row"><button id="rates">Rates</button><button class="primary" id="add">＋ Add item</button></div></header>
-<div id="warning" role="alert"></div><div class="cards" id="cards"></div><div id="stats"></div>
-<nav><input type="search" placeholder="Search items, stats or batches" id="query" aria-label="Search trades"><select id="kind" aria-label="Item"></select><select id="state" aria-label="Status"><option value="">All statuses</option><option>Held</option><option>Listed</option><option>Sold</option></select></nav>
-<small id="count"></small>
-<table><thead><tr><th>Item / batch</th><th>Buy</th><th>Status</th><th>List / sale</th><th>P&amp;L (div)</th><th>Trade</th></tr></thead><tbody id="ledger"></tbody></table>
-<footer><small id="storage">Saved in this browser · Back up before switching devices</small><div class="row"><button id="backup">Export backup</button><button id="restore">Import backup</button><input hidden id="file" type="file" accept=".json"></div></footer>
+<main><header><h1>PoE 2 profit tracker</h1><div class="row"><button id="rates">Exchange rates</button><button class="primary" id="add">Add item</button></div></header>
+<div id="warning" role="alert"></div><div id="cards" aria-label="Profit and inventory" aria-live="polite"></div>
+<div class="tools"><h2>Trades <span id="count"></span></h2><div id="stats"></div></div>
+<nav aria-label="Trade filters"><input type="search" placeholder="Search items, stats or batches" id="query" aria-label="Search trades"><select id="kind" aria-label="Item"></select><select id="state" aria-label="Status"><option value="">All statuses</option><option>Held</option><option>Listed</option><option>Sold</option></select></nav>
+<table aria-label="Item trades"><thead><tr><th>Item and batch</th><th>Corruption</th><th>Buy price</th><th>Status</th><th>List or sale price</th><th>P&amp;L (div)</th><th>Action</th></tr></thead><tbody id="ledger"></tbody></table>
+<footer><small id="storage">Trades are saved in this browser. Export a backup before switching devices.</small><div class="row"><button id="backup">Export backup</button><button id="restore">Import backup</button><input hidden id="file" type="file" accept=".json"></div></footer>
 <details><summary>How totals and backups work</summary><p>Totals follow your filters. Realised profit deducts the cost of sold items only. Projected profit includes listed prices and excludes unpriced holdings and their costs. Investment includes every selected purchase and Vaal Orb. Each trade uses its saved exchange rates.</p><p>Moving from the offline tracker? Export a backup there, then select Import backup here. Import replaces the current ledger. Your trades stay in this browser.</p></details></main>
-<dialog id="editor"><form id="trade"><header><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">✕</button></header>
-<label>PoE 2 item text · Ctrl+C in game, Ctrl+V here<textarea id="raw" rows="5" placeholder="Paste one item, or enter its name below"></textarea></label><small id="parsed"></small>
+<dialog id="editor" aria-labelledby="heading"><form id="trade"><header><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">✕</button></header>
+<label>Copy an item with Ctrl+C in game and paste it here.<textarea id="raw" rows="5" placeholder="Paste one item, or enter its name below"></textarea></label><small id="parsed"></small>
 <label>Item name<input id="item" required pattern=".*\S.*" list="names"><datalist id="names"></datalist></label>
 <div class="row"><label>Batch<input id="batch" placeholder="Optional"></label><label>Outcome<select id="outcome"><option>Unrolled</option><option>Extra socket</option><option>Added modifier</option><option>Stat reroll</option><option>No change</option><option>Other / unknown</option></select></label></div>
 <div class="row"><label>Buy price<input type="number" min="0" required step="any" id="buy"></label><label>Currency<select id="bc"><option>Div</option><option>Chaos</option></select></label><label>Vaals used<input type="number" min="0" required id="vaals"></label></div>
 <div class="row"><label>Status<select id="status"><option>Held</option><option>Listed</option><option>Sold</option></select></label><label id="priceLabel"><span id="priceTitle">Sale price</span><input type="number" min="0" step="any" id="price"></label><label>Currency<select id="sc"><option>Div</option><option>Chaos</option></select></label></div>
 <details><summary>Trade rates and notes</summary><div class="row"><label>Chaos per div<input id="cr" type="number" min="0.000001" step="any" required></label><label>Vaals per div<input id="vr" type="number" min="0.000001" step="any" required></label></div><label>Notes<input id="note"></label></details>
 <div id="preview" aria-live="polite"></div><header><button id="remove" type="button" class="neg">Delete</button><button class="primary" id="save">Save item</button></header></form></dialog>
-<dialog id="settings"><form id="rateForm"><h2>Exchange rates</h2><small>Defaults for new trades. Existing trades keep their own rates.</small><label>Chaos per divine<input type="number" min="0.000001" step="any" required id="chaos"></label><label>Vaals per divine<input type="number" min="0.000001" step="any" required id="vaal"></label><header><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save rates</button></header></form></dialog>
+<dialog id="settings" aria-label="Exchange rates"><form id="rateForm"><h2>Exchange rates</h2><small>Defaults for new trades. Existing trades keep their own rates.</small><label>Chaos per divine<input type="number" min="0.000001" step="any" required id="chaos"></label><label>Vaals per divine<input type="number" min="0.000001" step="any" required id="vaal"></label><header><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save rates</button></header></form></dialog>
 <style>
-#ledger .inspect{cursor:help;outline-offset:4px}
-#ledger .inspect:hover,#ledger .inspect:focus-visible{color:#ffde9e;text-shadow:0 0 10px #ed9a4355}
 #tooltip{position:fixed;z-index:99;width:min(550px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;background:rgba(3,3,4,.965);border:1px solid #59412a;color:#dfdcd2;box-shadow:0 9px 35px #000b,0 0 0 2px #070707;text-align:center;font:small-caps 17px/1.2 Georgia,serif;overflow-wrap:anywhere;text-shadow:0 1px 2px #000;--tone:#ec8739}
-#tooltip .crown{position:relative;color:var(--tone);background:radial-gradient(ellipse at 50% 0,#69391f4a,transparent 80%),linear-gradient(#321e13,#100b09 80%,#29190f);border-block:3px double #955a34;box-shadow:inset 0 0 0 2px #100906;padding:6px 36px;font-size:22px;line-height:1.08;letter-spacing:.45px}
-#tooltip .crown:before,#tooltip .crown:after{content:"❖";position:absolute;top:50%;transform:translateY(-50%);font:32px Georgia;color:#c17a46;text-shadow:0 0 3px #f98538}
-#tooltip .crown:before{left:4px}#tooltip .crown:after{right:4px}
-#tooltip .lines{padding:7px 13px 10px}
-#tooltip .rule{height:1px;width:55%;margin:6px auto;background:linear-gradient(90deg,transparent,#a95e33 42%,#f2be78,#a95e33 58%,transparent)}
+#tooltip .crown{background:#211a14;border-block:1px solid #9a6946;padding:8px 16px;font-size:22px;line-height:1.1}
+#tooltip .lines{padding:8px 16px}
+#tooltip .rule{height:1px;width:55%;margin:8px auto;background:linear-gradient(90deg,transparent,#a95e33 42%,#f2be78,#a95e33 58%,transparent)}
 #tooltip .prop{color:#aaa6a0}#tooltip .val{color:#eeeae3}#tooltip .mod{color:#9996ff}#tooltip .lore{color:#cc8549;font-style:italic}#tooltip .corrupt{color:#ed6460}#tooltip .hint{font:13px/1.5 system-ui;color:#b3b1aa}
 #tooltip .socket{display:inline-block;border-radius:50%;width:17px;height:17px;vertical-align:middle;margin:2px 3px;border:2px ridge #be9769;background:radial-gradient(circle,#141314,#050505 56%,#5c4833)}
-#tooltip .coin{color:#e6ce99;font-size:19px}#tooltip .coin:before{content:"◈ ";color:#c9aa73}
+#tooltip .coin{color:#e6ce99;font-size:19px}
 @media(max-width:600px){#tooltip{font-size:15px}#tooltip .crown{font-size:19px}}
 </style>
 <aside id="tooltip" hidden role="tooltip"></aside>
@@ -51,16 +121,32 @@ function render(){hideCard();
 let k=$('kind').value,opts=[...new Set(db.rows.map(r=>r.item))].sort().map(n=>'<option>'+esc(n)+'</option>').join('');
 $('names').innerHTML=opts;$('kind').innerHTML='<option value="">All items</option>'+opts;$('kind').value=k;if(!$('kind').value)$('kind').selectedIndex=0;
 let q=$('query').value.toLowerCase().trim(),shown=db.rows.map((r,i)=>({r,i})).filter(({r})=>(!$('kind').value||r.item===$('kind').value)&&(!$('state').value||r.status===$('state').value)&&[r.item,r.batch,r.raw,r.note,r.outcome].join(' ').toLowerCase().includes(q)),t=totals(shown.map(x=>x.r));
-$('cards').innerHTML=[['Realised P&L',t.real,t.n+' sold',1],['Projected P&L',t.projected,t.l+' listed · '+t.h+' held',1],['Invested',t.spent,'Including Vaal Orbs'],['Sales received',t.revenue,fmt(t.stock)+' div listed']].map(([title,x,sub,p])=>'<section><small>'+title+' · div</small><b class="'+(p?colour(x):'')+'">'+(p?signed(x):fmt(x))+'</b><small>'+sub+'</small></section>').join('');
-$('stats').innerHTML='<span>Extra sockets &nbsp;<b>'+t.hits+' / '+t.rolls+(t.rolls?' · '+(100*t.hits/t.rolls).toFixed(1)+'%':'')+'</b></span><span>1 div &nbsp; <b>'+db.cr+' chaos</b> &nbsp; / &nbsp; <b>'+db.vr+' Vaals</b></span>';
-$('count').textContent=shown.length+' of '+db.rows.length+' trades · Hover over a name for stats · Click a row to edit';
-$('ledger').innerHTML=shown.map(({r,i})=>'<tr data-i="'+i+'"><td><b class="gold inspect" tabindex="0">'+esc(r.item)+'</b><small>'+esc([r.batch,r.outcome,r.note].filter(Boolean).join(' · '))+'</small></td><td>'+r.buy+' '+r.bc.toLowerCase()+'</td><td><span class="badge">'+r.status+'</span></td><td>'+(r.status==='Held'?'—':r.price+' '+r.sc.toLowerCase())+'<small>'+r.status+'</small></td><td class="'+colour(profit(r))+'">'+(r.status==='Held'?'—':signed(profit(r)))+'</td><td><button>'+(r.status==='Sold'?'Edit':'Sell')+'</button></td></tr>').join('')||'<tr><td colspan="6">No matching items. Add an item, import a backup or change your filters.</td></tr>'}
+const metrics=[
+ ['Projected P&L',signed(t.projected),t.l+' listed, '+t.h+' held'],
+ ['Realised P&L',signed(t.real),t.n+' sold'],
+ ['Invested',fmt(t.spent),'Includes Vaal Orbs'],
+ ['Sales received',fmt(t.revenue),fmt(t.stock)+' div listed'],
+ ['Extra sockets',t.rolls?(100*t.hits/t.rolls).toFixed(1)+'%':'—',t.hits+' of '+t.rolls+' items']
+];
+$('cards').innerHTML=metrics.map(([title,x,sub],i)=>'<section><small>'+title+'</small><b>'+x+(i<4?' <span>div</span>':'')+'</b><small>'+sub+'</small></section>').join('');
+$('stats').textContent='1 div = '+db.cr+' chaos or '+db.vr+' Vaal Orbs';
+$('count').textContent=shown.length===db.rows.length?shown.length:shown.length+' of '+db.rows.length;
+$('ledger').innerHTML=shown.map(({r,i})=>`
+<tr data-i="${i}">
+ <td><b class="inspect" role="button" tabindex="0">${esc(r.item)}</b><small>${esc(r.batch)}</small></td>
+ <td>${esc(r.outcome)}<small>${esc(r.note)}</small></td>
+ <td><small class="mini">Buy</small>${r.buy} ${r.bc.toLowerCase()}</td>
+ <td class="${r.status==='Sold'?'sold':''}">${r.status}</td>
+ <td><small class="mini">${r.status==='Sold'?'Sale':'Listing'}</small>${r.status==='Held'?'—':r.price+' '+r.sc.toLowerCase()}</td>
+ <td class="${colour(profit(r))}"><small class="mini">P&amp;L (div)</small>${r.status==='Held'?'—':signed(profit(r))}</td>
+ <td><button>${r.status==='Sold'?'Edit':'Sell'}</button></td>
+</tr>`).join('')||'<tr><td id="empty" colspan="7">'+(db.rows.length?'No trades match these filters.':'Add your first item or import a saved backup.')+'</td></tr>'}
 const fields=['item','raw','buy','bc','price','sc','vaals','cr','vr','note','batch','outcome','status'],nums=['buy','price','vaals','cr','vr'];
 function read(){return Object.fromEntries(fields.map(k=>[k,nums.includes(k)?Number($(k).value):$(k).value.trim()]))}
-function preview(){let r=read(),held=r.status==='Held';$('price').disabled=$('sc').disabled=held;$('price').required=!held;$('priceTitle').textContent=r.status==='Listed'?'List price':'Sale price';$('preview').textContent='Cost '+fmt(cost(r))+' div'+(held||!$('price').value?'':'  ·  '+(r.status==='Sold'?'Realised':'Projected')+' P&L '+signed(profit(r))+' div');$('save').textContent=r.status==='Sold'?'Save sale':'Save item'}
+function preview(){let r=read(),held=r.status==='Held';$('price').disabled=$('sc').disabled=held;$('price').required=!held;$('priceTitle').textContent=r.status==='Listed'?'List price':'Sale price';$('preview').textContent='Cost '+fmt(cost(r))+' div'+(held||!$('price').value?'':' / '+(r.status==='Sold'?'Realised':'Projected')+' P&L '+signed(profit(r))+' div');$('save').textContent=r.status==='Sold'?'Save sale':'Save item'}
 function openTrade(i=-1,sell=false){editing=i;let r=db.rows[i]||{bc:'Div',sc:'Div',status:'Held',outcome:'Unrolled',vaals:0,cr:db.cr,vr:db.vr};fields.forEach(k=>$(k).value=r[k]??'');if(r.status==='Held')$('price').value='';if(sell)$('status').value='Sold';$('heading').textContent=i<0?'Add item':sell?'Record sale':'Edit trade';$('remove').hidden=i<0;$('parsed').textContent='';preview();$('editor').showModal();$(i<0?'raw':sell?'price':'item').focus()}
 $('add').onclick=()=>openTrade();$('ledger').onclick=e=>{let tr=e.target.closest('[data-i]');if(tr)openTrade(+tr.dataset.i,e.target.textContent==='Sell')};
-$('raw').oninput=()=>{let p=parse($('raw').value);if(!p.name)return;$('item').value=p.name;$('parsed').textContent=[p.corrupted?'Corrupted':'',p.count?p.count+' sockets':'','Check outcome before saving'].filter(Boolean).join(' · ');if(p.corrupted){$('vaals').value=1;if(p.hit)$('outcome').value='Extra socket';else if($('outcome').value==='Unrolled'||$('outcome').value==='Extra socket')$('outcome').value='Other / unknown'}};
+$('raw').oninput=()=>{let p=parse($('raw').value);if(!p.name)return;$('item').value=p.name;$('parsed').textContent=[p.corrupted?'Corrupted':'',p.count?p.count+' sockets':'','Check outcome before saving'].filter(Boolean).join(', ');if(p.corrupted){$('vaals').value=1;if(p.hit)$('outcome').value='Extra socket';else if($('outcome').value==='Unrolled'||$('outcome').value==='Extra socket')$('outcome').value='Other / unknown'}};
 $('outcome').onchange=()=>{if($('outcome').value==='Unrolled')$('vaals').value=0;else if(!$('vaals').valueAsNumber)$('vaals').value=1;preview()};
 $('trade').oninput=preview;$('trade').onsubmit=e=>{e.preventDefault();let r=read();if(editing<0)db.rows.unshift(r);else db.rows[editing]=r;$('editor').close();$('query').value=$('state').value=$('kind').value='';persist()};
 $('remove').onclick=()=>{if(confirm('Delete this trade from the ledger?')){db.rows.splice(editing,1);$('editor').close();persist()}};
@@ -97,7 +183,7 @@ function itemCard(r){
    section(g.map(l=>{
      if(/^Corrupted$|^Unidentified$|\(corrupted\)$|\(enchant\)$/i.test(l))return line('corrupt',l);
      if(/^Sockets:/i.test(l))return '<div class="prop">Sockets: '+'<span class="socket"></span>'.repeat(Math.min(parse(r.raw).count,12))+' '+esc(l.slice(8).trim())+'</div>';
-     if(/^Grants Skill/i.test(l))return line('mod','◆ '+l);
+     if(/^Grants Skill/i.test(l))return line('mod',''+l);
      if(/^Note:|^Item Level:|^Item Class:|^Rarity:|^\{/.test(l))return line('prop',l);
      let match=l.match(/^([^:]{1,33}:)\s*(.+)$/);
      if(match&&!/^Adds |^Gain |^Trigger /i.test(l))return '<div class="prop">'+esc(match[1])+' <span class="'+(/augmented|quality/i.test(l)?'mod':'val')+'">'+esc(match[2].replace(/\s*\(augmented\)/gi,''))+'</span></div>';
@@ -132,7 +218,7 @@ tip.onpointerenter=()=>clearTimeout(delay);tip.onpointerleave=later;
 table.addEventListener('pointerup',e=>{let el=e.target.closest('.inspect');if(el&&e.pointerType==='touch'){showCard(el);el.dataset.touch='1';setTimeout(()=>delete el.dataset.touch,750)}});
 table.addEventListener('click',e=>{if(e.target.closest('.inspect')?.dataset.touch){e.stopImmediatePropagation();return}hideCard()},true);
 document.addEventListener('pointerdown',e=>{if(!tip.contains(e.target)&&!e.target.closest('.inspect'))hideCard()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')hideCard();if(e.key==='Enter'&&e.target.closest('.inspect'))e.target.click()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideCard();if(['Enter',' '].includes(e.key)&&e.target.closest('.inspect')){e.preventDefault();e.target.click()}});
 window.addEventListener('scroll',hideCard);window.addEventListener('resize',hideCard);window.addEventListener('blur',hideCard);
 
 render();
