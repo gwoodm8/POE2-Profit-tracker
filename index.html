@@ -180,7 +180,9 @@ function openTrade(i=-1,sell=false){editing=i;let r=db.rows[i]||{bc:'Div',sc:'Di
 $('add').onclick=()=>openTrade();$('ledger').onclick=e=>{let tr=e.target.closest('[data-i]');if(tr)openTrade(+tr.dataset.i,e.target.textContent==='Sell')};
 $('raw').oninput=()=>{let p=parse($('raw').value);if(!p.name)return;$('item').value=p.name;$('parsed').textContent=[p.corrupted?'Corrupted':'',p.count?p.count+' sockets':'','Check outcome before saving'].filter(Boolean).join(', ');if(p.corrupted){$('vaals').value=1;if(p.hit)$('outcome').value='Extra socket';else if($('outcome').value==='Unrolled'||$('outcome').value==='Extra socket')$('outcome').value='Other / unknown'}};
 $('outcome').onchange=()=>{if($('outcome').value==='Unrolled')$('vaals').value=0;else if(!$('vaals').valueAsNumber)$('vaals').value=1;preview()};
-$('trade').oninput=preview;$('trade').onsubmit=e=>{e.preventDefault();let r=read();if(editing<0)db.rows.unshift(r);else db.rows[editing]=r;$('editor').close();$('query').value=$('state').value=$('kind').value='';persist()};
+$('trade').oninput=preview;$('trade').onsubmit=e=>{e.preventDefault();let r=read();if(editing<0)db.rows.unshift(r);else db.rows[editing]=r;$('editor').close();
+if(editing<0) $('query').value=$('state').value=$('kind').value='';
+persist()};
 $('remove').onclick=()=>{if(confirm('Delete this trade from the ledger?')){db.rows.splice(editing,1);$('editor').close();persist()}};
 for(let k of ['query','state','kind'])$(k).oninput=render;
 $('rates').onclick=()=>{$('chaos').value=db.cr;$('vaal').value=db.vr;$('settings').showModal()};
