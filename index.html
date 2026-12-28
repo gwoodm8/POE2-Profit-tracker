@@ -133,6 +133,17 @@ function totals(rows){let sold=rows.filter(r=>r.status==='Sold'),listed=rows.fil
 function parse(raw){let lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),i=lines.findIndex(x=>/^Rarity:/i.test(x)),name=lines[i+1]||'',s=lines.find(x=>/^Sockets:/i.test(x)),count=s?s.slice(s.indexOf(':')+1).trim().split(/[\s-]+/).filter(Boolean).length:0;
 if(/hammer of faith/i.test(name)) name=hammer;if(/chernobog.s pillar/i.test(name))name=shield;if(/hallowed monarch/i.test(name))name=monarch;
 return {name,count,corrupted:lines.some(x=>/^Corrupted$/i.test(x))}}
+// The box can end up holding two copies of an item. Separate the corrupted copy from the earlier one.
+function splitCopies(raw){
+ const starts=[...raw.matchAll(/Item Class:/gi)].map(m=>m.index);
+ if(starts.length<2)return null;
+ const copies=starts.map((s,i)=>raw.slice(s,starts[i+1]).trim());
+ const end=/^Corrupted[ \t]*(?:\r?\n-{3,}[ \t]*\r?\nNote:.*)?/im;
+ const last=copies.findLast(c=>end.test(c));
+ if(!last)return {after:copies.at(-1),before:''};
+ const m=last.match(end);
+ return {after:last.slice(0,m.index+m[0].length).trim(),before:copies.find(c=>c!==last&&!end.test(c)&&parse(c).name===parse(last).name)||''}
+}
 const plain=l=>l.replace(/\(-?[\d.]+\s*[-–—]\s*-?[\d.]+\)/g,'').replace(/\s*\((enchant|corrupted)\)$/i,'').trim();
 // Split copied text into the corruption modifier and the item's own rolls.
 function readMods(raw){
@@ -178,6 +189,11 @@ const detected=r=>r.raw?detect(r.raw,baseOf(r),r.before):{outcome:'',detail:''};
 function upgrade(data){
  for(const k of ['ar','wr'])if(!(Number.isFinite(data[k])&&data[k]>0))data[k]=defaults[k];
  for(const r of data.rows)if(!(Number.isFinite(r.q)&&r.q>=0&&Number.isFinite(r.qr)&&r.qr>0)){delete r.q;delete r.qr}
+ for(const r of data.rows){
+   const copies=r.raw?splitCopies(r.raw):null;if(!copies)continue;
+   r.raw=copies.after;if(!r.before&&copies.before)r.before=copies.before;
+   if(parse(r.raw).corrupted)r.outcome=detected(r).outcome
+ }
  for(const r of data.rows)if(r.outcome==='Other / unknown'&&r.raw&&parse(r.raw).corrupted)r.outcome=detected(r).outcome;return data}
 const fmt=x=>x.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}),signed=x=>(x>0?'+':'')+fmt(x),colour=x=>x<0?'neg':'pos',esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 let db=initial(),editing=-1;
@@ -314,7 +330,15 @@ function openTrade(i=-1,sell=false){beforeListing=null;editing=i;let r=db.rows[i
  $('base').value=r.base||(beforeText?parse(beforeText).count:r.raw?baseOf(r):usualSockets[r.item])||'';
  if(r.status==='Held')$('price').value='';if(sell)$('status').value='Sold';$('heading').textContent=i<0?'Add item':sell?'Record sale':'Edit trade';$('remove').hidden=i<0;$('parsed').textContent='';preview();$('editor').showModal();$(i<0?'raw':sell?'price':'item').focus()}
 $('add').onclick=()=>openTrade();$('ledger').onclick=e=>{let tr=e.target.closest('[data-i]');if(tr)openTrade(+tr.dataset.i,e.target.textContent==='Sell')};
+// A pasted item replaces the old text instead of being added to it.
+$('raw').addEventListener('paste',e=>{
+ const text=e.clipboardData?.getData('text/plain')||'';
+ if(!/^Rarity:/im.test(text))return;
+ e.preventDefault();$('raw').value=text.trim();$('raw').dispatchEvent(new Event('input',{bubbles:true}))
+});
 $('raw').oninput=()=>{
+ const copies=splitCopies($('raw').value);
+ if(copies){if(copies.before&&!beforeText)beforeText=copies.before;$('raw').value=copies.after}
  const raw=$('raw').value, p=parse(raw);
  const listingInfo=fillListing(raw);
  if(p.name)$('item').value=p.name;
