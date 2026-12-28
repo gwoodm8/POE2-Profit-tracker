@@ -63,15 +63,40 @@ Set 29 December 2026. The user can change them under Exchange rates.
 | Armourer's Scrap | 124 |
 | Blacksmith's Whetstone | 147 |
 
+## Website rules
+
+Apply the user's Website Design & Anti-AI-Cliché Rule Book to tracker changes.
+
+### Layout and copy
+
+- Keep the page title direct and **Add item** visible at the top. Give each view one primary action with a specific verb. Prefer concise top navigation. Skip welcome banners, heavy sidebars, duplicate status labels and repeated summaries.
+- Align totals, filters and trade rows to shared columns. Group related values with whitespace and 1px hairlines. Avoid boxing short labels, repeated cards, three-icon card grids and coloured left borders.
+- Use semantic HTML for prices, currencies, status and other essential information. Write explanations in complete sentences. Avoid slogans, punchy fragments and filler such as “quiet” or “real”. Use actual data, distinguish projections from sales and never invent figures, ratings or testimonials.
+- Use descriptive headings. Reserve numbering for ordered steps. Skip decorative dots, eyebrow labels that repeat the heading, headline pills, isolated italic words, button arrows, sparkles, pulsing status dots, blurry glows and other decorative filler.
+
+### Colour, type and spacing
+
+- Keep two harmonious bases and one accent. Aim for 60% background, 30% content and surfaces, 10% primary action and key highlights. Keep the dark background (`#0C1016`) and near-white ink (`#F4F6F9`). Avoid cream backgrounds and decorative accent borders or gradients.
+- Measure WCAG contrast, including hover and focus states. Require at least 4.5:1 for normal text and button labels, 3:1 for large text and essential UI boundaries. Aim for 7:1 for body text.
+- Use a single type scale, tight heading tracking and size or weight for hierarchy. Keep prose at 55–75 characters per line where space permits. Use tabular numerals for amounts and rates. Avoid the Instrument font.
+- Use the 8px spacing scale (4, 8, 16, 24, 32, 48, 64, 96, 128px). Balance vertical margins and align rounded forms and asymmetric icons by eye. Keep filled active icons slightly narrower than outlines. For a wordmark, size its companion icon at twice the cap height with half an icon width of space.
+
+### Interaction and browser checks
+
+- Keep item icons useful and the in-game hover preview readable. Make details accessible by keyboard and touch too. Support full keyboard navigation with a high-contrast 2px `:focus-visible` ring offset by 3px.
+- Show content immediately. Animate only user-initiated state changes, without scroll fades, bounce or blocked input. Use 180ms for feedback and 280ms for panels with `cubic-bezier(.16,1,.3,1)`. Press colour changes instantly. If scaling a pressed button, use 0.98 and never below 0.97.
+- Keep first paint fast. Avoid unused scripts and font layout shifts. Use system fonts or self-host and preload required subsets.
+- Before shipping UI changes, check the rules above in a browser at **375px and 1440px**. Check keyboard focus, item previews, readable figures, contrast and controls. Confirm no horizontal page scroll, broken images, layout shifts or console errors.
+
 ## Known gaps
 
 - Trades saved before quality costs were added have none unless the user enters them.
-- The user gave ChatGPT a file of rules for this site. Claude has not seen it. ChatGPT: add the ones that apply here.
 
 ## Change log
 
 Newest first.
 
+- 2026-12-29, ChatGPT: documented the website design, accessibility and browser checks in AGENTS.md.
 - 2026-12-29, Claude: added these notes.
 - 2026-12-29, Claude: fixed missed extra sockets when the new item text was pasted beside the old text.
 - 2026-12-29, Claude: added scrap and whetstone costs.
