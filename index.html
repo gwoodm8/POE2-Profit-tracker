@@ -33,6 +33,13 @@ td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left;wh
 td:first-child{width:30%;padding-block:16px}
 td:nth-child(2){width:19%;color:var(--mute)}
 td small{font-size:13px}
+th button{padding:0;border:0;min-height:32px;font-size:14px;font-weight:450;color:var(--mute);white-space:nowrap}
+th button:hover{background:transparent;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+th[aria-sort] button{color:var(--ink);font-weight:550}
+th button::after{content:"";display:inline-block;width:8px;height:8px;margin-left:4px;background:currentColor;clip-path:polygon(50% 0,100% 100%,0 100%);visibility:hidden}
+th[aria-sort] button::after{visibility:visible}
+th[aria-sort=descending] button::after{transform:rotate(180deg)}
+@media(min-width:901px){th:nth-child(n+3) button{display:inline-flex;flex-direction:row-reverse;align-items:center}th:nth-child(n+3) button::after{margin:0 4px 0 0}}
 td:last-child{width:1%}td button{border-color:transparent;padding:8px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--edge)}
 #ledger tr[data-i]{cursor:pointer;transition:background var(--fast) var(--ease)}
 #ledger tr[data-i]:is(:hover,:focus-within){background:var(--surface)}
@@ -64,7 +71,10 @@ td,th{padding-inline:8px}#cards{gap:16px}
 #cards section:last-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;grid-column:1/-1;border-top:1px solid var(--rule);padding-top:16px}
 #cards section:last-child b{font-size:18px;margin:0}
 nav input{flex-basis:100%}nav select{min-width:0;flex:1}
-table,tbody{display:block}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+table,thead,tbody{display:block}
+thead tr{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 8px;background:var(--surface);padding:0 8px}
+th,th:first-child,th:nth-child(2){background:none;padding:0;border:0;text-align:left;white-space:nowrap}th:last-child{display:none}
+th button{min-height:44px}
 #ledger tr{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:center;gap:4px 8px;border-top:1px solid var(--rule);padding:16px 0}
 td,td:first-child,td:nth-child(2),td:last-child{border:0;padding:0;text-align:left;width:auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
 td:first-child{grid-column:1/4;grid-row:1}td:nth-child(2){grid-column:1/4;grid-row:2;font-size:14px}
@@ -87,7 +97,7 @@ form .costs:has(label:nth-child(3)){grid-template-columns:1fr 1fr}form label{fon
 <div id="warning" role="alert"></div><div id="cards" aria-label="Profit and inventory" aria-live="polite"></div>
 <div class="tools"><h2>Trades <span id="count"></span></h2><div id="stats"></div></div>
 <nav aria-label="Trade filters"><input type="search" placeholder="Search items, stats or batches" id="query" aria-label="Search trades"><select id="kind" aria-label="Item"></select><select id="state" aria-label="Status"><option value="">All statuses</option><option>Held</option><option>Listed</option><option>Sold</option></select></nav>
-<table aria-label="Item trades"><thead><tr><th>Item and batch</th><th>Corruption</th><th>Buy price</th><th>Status</th><th>List or sale price</th><th>P&amp;L (div)</th><th>Action</th></tr></thead><tbody id="ledger"></tbody></table>
+<table aria-label="Item trades"><thead><tr><th scope="col"><button type="button" data-sort="item">Item and batch</button></th><th scope="col"><button type="button" data-sort="outcome">Corruption</button></th><th scope="col"><button type="button" data-sort="buy">Buy price</button></th><th scope="col"><button type="button" data-sort="status">Status</button></th><th scope="col"><button type="button" data-sort="price">List or sale price</button></th><th scope="col"><button type="button" data-sort="profit">P&amp;L (div)</button></th><th scope="col">Action</th></tr></thead><tbody id="ledger"></tbody></table>
 <footer><small id="storage">Trades are saved in this browser. Export a backup before switching devices.</small><div class="row"><button id="backup">Export backup</button><button id="restore">Import backup</button><input hidden id="file" type="file" accept=".json"></div></footer>
 <details><summary>How totals and backups work</summary><p>Totals follow your filters. Realised profit deducts the cost of sold items only. Projected profit includes listed prices and excludes unpriced holdings and their costs. Investment includes every selected purchase, Vaal Orb, Armourer's Scrap and Blacksmith's Whetstone. Each trade uses its saved exchange rates.</p><p>Moving from the offline tracker? Export a backup there, then select Import backup here. Import replaces the current ledger. Your trades stay in this browser.</p></details></main>
 <dialog id="editor" aria-labelledby="heading"><form id="trade"><header><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">✕</button></header>
@@ -228,6 +238,26 @@ function itemIcon(r){
 }
 function qualityWords(r){const kind=qualityKind(r.item,r.raw)||'quality use';return r.q+' '+kind+(r.q===1?'':'s')}
 function detailOf(r){const d=detected(r);return d.detail&&d.outcome===r.outcome?'<small class="rolled">'+esc(d.detail)+'</small>':''}
+// Prices are compared in div. Held items have no price or profit, so they stay last in both directions.
+const statuses=['Held','Listed','Sold'],sortValue={
+ item:r=>r.item+' '+r.batch,outcome:r=>r.outcome,buy:r=>r.buy/(r.bc==='Div'?1:r.cr),status:r=>statuses.indexOf(r.status),
+ price:r=>r.status==='Held'?null:sale(r),profit:r=>r.status==='Held'?null:profit(r)
+};
+let sortKey='',sortDir=1;
+function compareTrades(a,b){
+ const x=sortValue[sortKey](a.r),y=sortValue[sortKey](b.r);
+ if(x===null||y===null)return (x===null)-(y===null);
+ return sortDir*(typeof x==='string'?x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'}):x-y)
+}
+for(const button of document.querySelectorAll('[data-sort]'))button.onclick=()=>{
+ const key=button.dataset.sort;
+ sortDir=key===sortKey?-sortDir:1;sortKey=key;
+ for(const b of document.querySelectorAll('[data-sort]')){
+  if(b===button)b.parentElement.setAttribute('aria-sort',sortDir>0?'ascending':'descending');
+  else b.parentElement.removeAttribute('aria-sort')
+ }
+ render()
+};
 function render(){hideCard();
 let k=$('kind').value,opts=[...new Set(db.rows.map(r=>r.item))].sort().map(n=>'<option>'+esc(n)+'</option>').join('');
 $('names').innerHTML=opts;$('kind').innerHTML='<option value="">All items</option>'+opts;$('kind').value=k;if(!$('kind').value)$('kind').selectedIndex=0;
@@ -242,6 +272,7 @@ const metrics=[
 $('cards').innerHTML=metrics.map(([title,x,sub],i)=>'<section><small>'+title+'</small><b>'+x+(i<4?' <span>div</span>':'')+'</b><small>'+sub+'</small></section>').join('');
 $('stats').textContent='1 div = '+db.cr+' chaos, '+db.vr+' Vaals, '+db.ar+' scraps or '+db.wr+' whetstones';
 $('count').textContent=shown.length===db.rows.length?shown.length:shown.length+' of '+db.rows.length;
+if(sortKey)shown.sort(compareTrades);
 $('ledger').innerHTML=shown.map(({r,i})=>`
 <tr data-i="${i}">
  <td><span class="inspect" role="button" tabindex="0" aria-label="${esc(r.item)}">${itemIcon(r)}<span><span class="itemTitle">${esc(r.item)}</span><small>${esc(r.batch)}</small></span></span></td>

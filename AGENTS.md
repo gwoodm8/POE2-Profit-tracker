@@ -50,6 +50,8 @@ Changing the storage key or renaming fields would lose the user's trades. Old sa
 
 **Filters:** the status, item and search filters stay as they were after adding or editing a trade.
 
+**Sorting** (`sortValue`, `compareTrades`): each column heading except Action sorts the trades. Select it again to switch between ascending and descending. Prices compare in div at each trade's saved rate. Held items stay last when sorting by list or sale price or by P&L. The order is a view only: saved rows are never reordered, and a reload restores the saved order.
+
 **Icons** (`art`, `itemIcon`): stored as data URLs. There is art for Hammer of Faith, Chernobog's Pillar, Hallowed Monarch and Headhunter. Other items use a simple outline for their class.
 
 ## Default rates per div
@@ -96,6 +98,7 @@ Apply the user's Website Design & Anti-AI-Cliché Rule Book to tracker changes.
 
 Newest first.
 
+- 2026-12-29, Claude: added ascending and descending sorting to the column headings.
 - 2026-12-29, ChatGPT: documented the website design, accessibility and browser checks in AGENTS.md.
 - 2026-12-29, Claude: added these notes.
 - 2026-12-29, Claude: fixed missed extra sockets when the new item text was pasted beside the old text.
