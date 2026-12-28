@@ -91,7 +91,7 @@ form label{font-size:13px}footer button{font-size:14px;padding-inline:8px}
 <footer><small id="storage">Trades are saved in this browser. Export a backup before switching devices.</small><div class="row"><button id="backup">Export backup</button><button id="restore">Import backup</button><input hidden id="file" type="file" accept=".json"></div></footer>
 <details><summary>How totals and backups work</summary><p>Totals follow your filters. Realised profit deducts the cost of sold items only. Projected profit includes listed prices and excludes unpriced holdings and their costs. Investment includes every selected purchase and Vaal Orb. Each trade uses its saved exchange rates.</p><p>Moving from the offline tracker? Export a backup there, then select Import backup here. Import replaces the current ledger. Your trades stay in this browser.</p></details></main>
 <dialog id="editor" aria-labelledby="heading"><form id="trade"><header><h2 id="heading"></h2><button type="button" onclick="this.closest('dialog').close()" aria-label="Close">✕</button></header>
-<label>Copy an item with Ctrl+C in game and paste it here.<textarea id="raw" rows="5" placeholder="Paste one item, or enter its name below"></textarea></label><small id="parsed"></small>
+<label>Copy an item with Ctrl+C in game and paste it here.<textarea id="raw" rows="5" placeholder="Paste one item, or enter its name below"></textarea></label><small id="parsed" aria-live="polite"></small>
 <label>Item name<input id="item" required pattern=".*\S.*" list="names"><datalist id="names"></datalist></label>
 <div class="row"><label>Batch<input id="batch" placeholder="Optional"></label><label>Outcome<select id="outcome"><option>Unrolled</option><option>Extra socket</option><option>Added modifier</option><option>Stat reroll</option><option>No change</option><option>Other / unknown</option></select></label></div>
 <div class="row"><label>Buy price<input type="number" min="0" required step="any" id="buy"></label><label>Currency<select id="bc"><option>Div</option><option>Chaos</option></select></label><label>Vaals used<input type="number" min="0" required id="vaals"></label></div>
@@ -176,9 +176,50 @@ $('ledger').innerHTML=shown.map(({r,i})=>`
 const fields=['item','raw','buy','bc','price','sc','vaals','cr','vr','note','batch','outcome','status'],nums=['buy','price','vaals','cr','vr'];
 function read(){return Object.fromEntries(fields.map(k=>[k,nums.includes(k)?Number($(k).value):$(k).value.trim()]))}
 function preview(){let r=read(),held=r.status==='Held';$('price').disabled=$('sc').disabled=held;$('price').required=!held;$('priceTitle').textContent=r.status==='Listed'?'List price':'Sale price';$('preview').textContent='Cost '+fmt(cost(r))+' div'+(held||!$('price').value?'':' / '+(r.status==='Sold'?'Realised':'Projected')+' P&L '+signed(profit(r))+' div');$('save').textContent=r.status==='Sold'?'Save sale':'Save item'}
-function openTrade(i=-1,sell=false){editing=i;let r=db.rows[i]||{bc:'Div',sc:'Div',status:'Held',outcome:'Unrolled',vaals:0,cr:db.cr,vr:db.vr};fields.forEach(k=>$(k).value=r[k]??'');if(r.status==='Held')$('price').value='';if(sell)$('status').value='Sold';$('heading').textContent=i<0?'Add item':sell?'Record sale':'Edit trade';$('remove').hidden=i<0;$('parsed').textContent='';preview();$('editor').showModal();$(i<0?'raw':sell?'price':'item').focus()}
+function listingFromText(raw){
+ const note=raw.split(/\r?\n/).map(line=>line.trim()).find(line=>/^Note:\s*~(?:b\/o|price)\b/i.test(line));
+ if(!note)return null;
+ const parts=note.match(/^Note:\s*~(?:b\/o|price)\s+(\d+(?:[.,]\d+)?|[.,]\d+)\s+(div(?:ine)?s?|chaos)(?:\s+orbs?)?$/i);
+ if(!parts)return {unsupported:true};
+ const price=Number(parts[1].replace(',','.'));
+ if(!Number.isFinite(price)||price<=0)return {unsupported:true};
+ return {price,currency:/^chaos$/i.test(parts[2])?'Chaos':'Div'};
+}
+let beforeListing=null;
+function fillListing(raw){
+ const listing=listingFromText(raw);
+ const status=$('status'),price=$('price'),currency=$('sc');
+ if(status.value==='Sold')return listing?'The saved sale price takes priority.':'';
+ if(!listing||listing.unsupported){
+   if(beforeListing){
+     status.value=beforeListing.status;
+     price.value=beforeListing.price;
+     currency.value=beforeListing.currency;
+     beforeListing=null;
+   }
+   return listing?'Check the price note and enter the price manually.':'';
+ }
+ beforeListing??={status:status.value,price:price.value,currency:currency.value};
+ status.value='Listed';
+ price.value=String(listing.price);
+ currency.value=listing.currency;
+ return 'Listing detected at '+listing.price+' '+listing.currency.toLowerCase()+'.';
+}
+for(const field of ['price','sc','status'])$(field).addEventListener('input',()=>{beforeListing=null});
+function openTrade(i=-1,sell=false){beforeListing=null;editing=i;let r=db.rows[i]||{bc:'Div',sc:'Div',status:'Held',outcome:'Unrolled',vaals:0,cr:db.cr,vr:db.vr};fields.forEach(k=>$(k).value=r[k]??'');if(r.status==='Held')$('price').value='';if(sell)$('status').value='Sold';$('heading').textContent=i<0?'Add item':sell?'Record sale':'Edit trade';$('remove').hidden=i<0;$('parsed').textContent='';preview();$('editor').showModal();$(i<0?'raw':sell?'price':'item').focus()}
 $('add').onclick=()=>openTrade();$('ledger').onclick=e=>{let tr=e.target.closest('[data-i]');if(tr)openTrade(+tr.dataset.i,e.target.textContent==='Sell')};
-$('raw').oninput=()=>{let p=parse($('raw').value);if(!p.name)return;$('item').value=p.name;$('parsed').textContent=[p.corrupted?'Corrupted':'',p.count?p.count+' sockets':'','Check outcome before saving'].filter(Boolean).join(', ');if(p.corrupted){$('vaals').value=1;if(p.hit)$('outcome').value='Extra socket';else if($('outcome').value==='Unrolled'||$('outcome').value==='Extra socket')$('outcome').value='Other / unknown'}};
+$('raw').oninput=()=>{
+ const raw=$('raw').value, p=parse(raw);
+ const listingInfo=fillListing(raw);
+ if(p.name)$('item').value=p.name;
+ const info=[p.corrupted?'Corrupted':'',p.count?p.count+' sockets':''].filter(Boolean).join(', ');
+ $('parsed').textContent=[info?info+'.':'',listingInfo,p.name?'Check the outcome before saving.':''].filter(Boolean).join(' ');
+ if(p.corrupted){
+   $('vaals').value=1;
+   if(p.hit)$('outcome').value='Extra socket';
+   else if($('outcome').value==='Unrolled'||$('outcome').value==='Extra socket')$('outcome').value='Other / unknown';
+ }
+};
 $('outcome').onchange=()=>{if($('outcome').value==='Unrolled')$('vaals').value=0;else if(!$('vaals').valueAsNumber)$('vaals').value=1;preview()};
 $('trade').oninput=preview;$('trade').onsubmit=e=>{e.preventDefault();let r=read();if(editing<0)db.rows.unshift(r);else db.rows[editing]=r;$('editor').close();
 if(editing<0) $('query').value=$('state').value=$('kind').value='';
