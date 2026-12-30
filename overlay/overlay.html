@@ -21,6 +21,7 @@ button:hover{background:#253142}button:active{transform:scale(.98)}
 .options{display:grid;border-top:1px solid var(--rule);margin:0 -16px -16px;max-height:420px;overflow:auto;scrollbar-width:thin}
 .options button{display:grid;gap:4px;text-align:left;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:8px 16px;font-weight:400}
 .options button:active{transform:none;background:#2d3b4f}.options button:focus-visible{outline-offset:-3px}
+.filters{display:grid;gap:4px}.filter{display:flex;gap:8px;align-items:center;min-height:40px}.filter label{flex:1;display:flex;gap:8px;align-items:center;cursor:pointer}.filter input[type=checkbox]{min-height:0;width:20px;height:20px;flex:none;margin:0;accent-color:var(--accent)}.filter input[type=number]{width:88px;padding:4px 8px}.filters .diff{color:var(--accent)}
 .options strong{font-weight:600}
 </style>
 <div id="box"><header><h1 id="title" role="status"></h1><button id="close" aria-label="Close">✕</button></header><main id="main"></main></div>
@@ -50,10 +51,20 @@ const parts={
  pick:v=>[item(v.item),el('p',{textContent:v.text}),el('div',{className:'row'},button('Add it as a new item',{do:'addNew',source:v.source},!v.options.length)),
   v.options.length?el('div',{className:'options'},...v.options.map(o=>el('button',{onclick:()=>overlay.act({do:'choose',id:o.id,source:v.source,done:true})},
    el('span',{},el('strong',{textContent:o.price}),' '+o.facts+(o.batch?', '+o.batch:'')),o.otherLevel?el('small',{textContent:'Different item level, so probably not this one'}):null,rolls(o.rolls)))):null],
+ price:v=>{
+  const rows=v.filters.map((f,i)=>{
+   const on=el('input',{type:'checkbox',checked:f.on}),min=f.min===null?null:el('input',{type:'number',step:'any',value:f.min,ariaLabel:'Minimum for '+f.text});
+   if(min)min.oninput=()=>{on.checked=true};
+   return {i,on,min,row:el('div',{className:'filter'},el('label',{},on,el('span',{textContent:f.text,className:f.added?'diff':''})),min)}
+  });
+  const go=el('button',{textContent:v.searched?'Search again':'Search trade site',className:'primary',onclick:()=>{overlay.act({do:'search',choices:rows.map(r=>({i:r.i,on:r.on.checked,min:r.min?r.min.valueAsNumber:null}))});go.textContent='Search again'}});
+  return [item(v.item),el('p',{textContent:(v.searched?(v.where==='window'?'The trade site is open beside this. ':'The trade site is open in your browser. '):'')+'Searching '+(v.corrupted?'corrupted':'uncorrupted')+' items in '+v.league+'. Tick the stats that matter and set the lowest value to accept.'}),
+   rows.length?el('div',{className:'filters rolls'},...rows.map(r=>r.row)):null,v.unknown.length?el('small',{textContent:'Not searchable: '+v.unknown.join('; ')}):null,el('div',{className:'row'},go)]
+ },
  done:v=>[item(v.item),v.detail?el('div',{className:'rolls',textContent:v.detail}):null,v.needsPrice?price(v,true):null,
-  el('p',{textContent:(v.cost?'Total cost '+v.cost+' div. ':'')+left(v)+'.'}),el('div',{className:'row'},button('Undo',{do:'undo',done:true}))]
+  el('p',{textContent:(v.cost?'Total cost '+v.cost+' div. ':'')+left(v)+'.'}),el('div',{className:'row'},button('Check price',{do:'check',source:v.source}),button('Undo',{do:'undo',done:true}))]
 };
-function arm(){clearTimeout(timer);if(view&&!hover&&!document.hasFocus()&&(view.type==='message'||(view.type==='bought'||view.type==='done')&&!view.needsPrice))timer=setTimeout(()=>overlay.hide(),view.type==='message'?5000:7000)}
+function arm(){clearTimeout(timer);if(view&&!hover&&!document.hasFocus()&&(view.type==='message'||(view.type==='bought'||view.type==='done')&&!view.needsPrice||view.type==='price'&&view.searched))timer=setTimeout(()=>overlay.hide(),view.type==='message'?5000:view.type==='price'?15000:7000)}
 overlay.onView(v=>{
  view=v;hover=false;document.getElementById('title').textContent=v.title;main.replaceChildren(...parts[v.type](v).filter(Boolean));main.scrollTop=0;
  box.style.maxHeight='none';overlay.height(Math.min(box.offsetHeight,760));box.style.maxHeight='';arm()

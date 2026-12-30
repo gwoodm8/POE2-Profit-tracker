@@ -99,7 +99,7 @@ window.overlayBridge=(()=>{
  }
  function done(r){
   const d=detected(r);
-  return {type:'done',title:r.outcome,detail:d.outcome===r.outcome?d.detail:'',item:describe(r.raw,r),id:idOf(r),needsPrice:!(r.buy>0),buy:r.buy,bc:r.bc,cost:r.buy>0?fmt(cost(r)):'',left:waiting(r.item).length}
+  return {type:'done',source:r.raw,title:r.outcome,detail:d.outcome===r.outcome?d.detail:'',item:describe(r.raw,r),id:idOf(r),needsPrice:!(r.buy>0),buy:r.buy,bc:r.bc,cost:r.buy>0?fmt(cost(r)):'',left:waiting(r.item).length}
  }
  function setPriceDone(id,buy,bc){const v=setPrice(id,buy,bc);const r=byId(id);return v.type==='message'?v:done(r)}
  function revert(){if(!undo)return problem('Nothing to undo','');undo();undo=null;save();return problem('Undone','The tracker is back to how it was.')}
@@ -113,5 +113,5 @@ window.overlayBridge=(()=>{
   if(a.do==='undo')return revert();
   return null
  }
- return {buy,result,act,backup:()=>JSON.stringify(db)}
+ return {buy,result,act,describe:text=>describe(text),backup:()=>JSON.stringify(db)}
 })();true

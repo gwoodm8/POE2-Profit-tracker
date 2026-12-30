@@ -1,9 +1,10 @@
 const {app,BrowserWindow,globalShortcut,clipboard,ipcMain,screen,Tray,Menu,protocol,net,shell}=require('electron');
-const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),native=require('./native');
+const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),native=require('./native'),trade=require('./trade');
 const GAME='Path of Exile 2',HOME='tracker://app/index.html',WIDTH=440;
 const file=n=>path.join(__dirname,n),pause=ms=>new Promise(r=>setTimeout(r,ms));
 let tracker,overlay,settings,tray,quitting=false,config,configPath,registered=false,busy=false,lastPress=0,game=0;
-const defaults={buy:'F6',result:'F7',x:null,y:null};
+const KEYS=['buy','result','price'],defaults={buy:'F6',result:'F7',price:'F8',league:'Conquerors of Wraeclast',prices:'browser',x:null,y:null};
+let priced=null,tradeWindow=null;const open={browser:url=>shell.openExternal(url),window:showTrade};
 
 // A fixed address keeps saved trades in place when the app is updated.
 protocol.registerSchemesAsPrivileged([{scheme:'tracker',privileges:{standard:true,secure:true}}]);
@@ -38,6 +39,34 @@ function dismiss(){
  if(focused&&game)native.focus(game)
 }
 
+// Price checks open the official trade page with the search filled in. The page does the searching.
+function showTrade(url){
+ if(!tradeWindow){
+  const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,width=Math.min(1100,area.width-64),height=Math.min(900,area.height-64);
+  tradeWindow=new BrowserWindow({x:area.x+16,y:area.y+Math.round((area.height-height)/2),width,height,show:false,alwaysOnTop:true,title:'Trade site',backgroundColor:'#0c1016',autoHideMenuBar:true,webPreferences:{partition:'persist:trade'}});
+  tradeWindow.removeMenu();tradeWindow.setAlwaysOnTop(true,'screen-saver');
+  const page=tradeWindow.webContents;
+  page.session.setPermissionRequestHandler((w,p,done)=>done(false));
+  page.setWindowOpenHandler(({url})=>{if(/^https:/.test(url))shell.openExternal(url);return {action:'deny'}});
+  page.on('will-navigate',e=>{if(!/^https:/.test(e.url))e.preventDefault()});
+  page.on('before-input-event',(e,k)=>{if(k.type==='keyDown'&&k.key==='Escape')tradeWindow.close()});
+  tradeWindow.on('closed',()=>{tradeWindow=null;if(game)native.focus(game)})
+ }
+ tradeWindow.loadURL(url).catch(()=>{});tradeWindow.showInactive();overlay.moveTop()
+}
+async function priceCheck(text){
+ const result=trade.check(text);
+ if(result.error){priced=null;return {type:'message',title:'Nothing to price check',text:result.error}}
+ priced=result;
+ if(result.auto)search();
+ return {type:'price',title:result.auto?'Price check opened':'Choose what to search for',item:await ask('describe',text),corrupted:result.item.corrupted,filters:result.filters,unknown:result.unknown,searched:result.auto,where:config.prices,league:config.league}
+}
+function search(choices){
+ if(!priced)return;
+ for(const c of choices||[]){const f=priced.filters[c.i];if(f){f.on=!!c.on;f.min=Number.isFinite(c.min)?c.min:null}}
+ open[config.prices](trade.address(priced,config.league))
+}
+
 // One key press sends one Ctrl+C, the same as copying the item by hand.
 async function copyItem(){
  const count=native.clipboardCount(),had=await clipboard.has('text/plain').catch(()=>false)?await clipboard.readText().catch(()=>null):null;
@@ -56,13 +85,13 @@ async function pressed(which){
  if(repeat||busy)return;
  const front=native.foreground();if(front.title!==GAME)return;
  busy=true;game=front.handle;
- try{present(await ask(which,await copyItem()))}
+ try{const text=await copyItem();present(which==='price'?await priceCheck(text):await ask(which,text))}
  catch(e){present({type:'message',title:'Something went wrong',text:String(e.message||e)})}
  finally{busy=false}
 }
 function register(){
  const failed=[];
- for(const which of ['buy','result']){try{if(!globalShortcut.register(config[which],()=>pressed(which)))failed.push(which)}catch{failed.push(which)}}
+ for(const which of KEYS){try{if(!globalShortcut.register(config[which],()=>pressed(which)))failed.push(which)}catch{failed.push(which)}}
  registered=true;return failed
 }
 // The keys belong to the overlay only while the game is in front. Everywhere else they work as normal.
@@ -70,13 +99,13 @@ function watchGame(){
  const inGame=native.foreground().title===GAME;
  if(inGame&&!registered){
   const failed=register();
-  if(failed.length)present({type:'message',title:'Key bind unavailable',text:failed.map(k=>config[k]).join(' and ')+' is used by another program. Choose a different key in the tracker under Overlay.'})
+  if(failed.length)present({type:'message',title:'Key bind unavailable',text:'Another program is using '+failed.map(k=>config[k]).join(' and ')+'. Choose a different key in the tracker under Overlay.'})
  }else if(!inGame&&registered){globalShortcut.unregisterAll();registered=false}
 }
 
 function openSettings(){
  if(settings){settings.focus();return}
- settings=new BrowserWindow({width:480,height:440,resizable:false,parent:tracker,modal:false,title:'Key binds',backgroundColor:'#0c1016',autoHideMenuBar:true,webPreferences:{preload:file('preload.js')}});
+ settings=new BrowserWindow({width:480,height:680,resizable:false,parent:tracker,modal:false,title:'Overlay settings',backgroundColor:'#0c1016',autoHideMenuBar:true,webPreferences:{preload:file('preload.js')}});
  settings.removeMenu();lock(settings);settings.loadFile(file('settings.html'));settings.on('closed',()=>settings=null)
 }
 
@@ -84,7 +113,7 @@ async function start(){
  configPath=path.join(app.getPath('userData'),'overlay-settings.json');
  try{config={...defaults,...JSON.parse(fs.readFileSync(configPath,'utf8'))}}catch{config={...defaults}}
  protocol.handle('tracker',r=>new URL(r.url).pathname==='/index.html'?net.fetch(pathToFileURL(file('app/index.html')).href):new Response('',{status:404}));
- const menu=[{label:'Open tracker',click:showTracker},{label:'Key binds',click:openSettings},{type:'separator'},{label:'Quit',click:()=>{quitting=true;app.quit()}}];
+ const menu=[{label:'Open tracker',click:showTracker},{label:'Key binds and price checks',click:openSettings},{type:'separator'},{label:'Quit',click:()=>{quitting=true;app.quit()}}];
  Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'Overlay',submenu:menu.slice(1)},{role:'editMenu'},{label:'View',submenu:[{role:'zoomIn'},{role:'zoomOut'},{role:'resetZoom'}]}]));
  tracker=new BrowserWindow({width:1280,height:900,title:'PoE 2 profit tracker',icon:file('icon.png'),backgroundColor:'#0c1016',webPreferences:{backgroundThrottling:false}});
  lock(tracker);
@@ -99,15 +128,18 @@ async function start(){
  ipcMain.on('hide',e=>{if(e.sender===overlay.webContents)dismiss()});
  ipcMain.on('act',async(e,a)=>{
   if(e.sender!==overlay.webContents)return;
+  if(a.do==='search'){search(a.choices);return}
+  if(a.do==='check'){try{present(await priceCheck(a.source))}catch(err){present({type:'message',title:'Something went wrong',text:String(err.message||err)})}return}
   try{present(await ask('act',a));backup()}catch(err){present({type:'message',title:'Something went wrong',text:String(err.message||err)})}
   if(a.done&&overlay.isFocused()&&game)native.focus(game)
  });
- ipcMain.handle('keys',()=>({buy:config.buy,result:config.result}));
+ ipcMain.handle('keys',()=>Object.fromEntries([...KEYS,'league','prices'].map(k=>[k,config[k]])));
  ipcMain.handle('setKeys',(e,k)=>{
-  if(!k.buy||!k.result)return 'Choose a key for both.';
-  if(k.buy===k.result)return 'Use a different key for each.';
-  const old={buy:config.buy,result:config.result};globalShortcut.unregisterAll();
-  config.buy=k.buy;config.result=k.result;const failed=register();globalShortcut.unregisterAll();registered=false;
+  if(!KEYS.every(x=>k[x]))return 'Choose a key for each action.';
+  if(new Set(KEYS.map(x=>k[x])).size<KEYS.length)return 'Use a different key for each action.';
+  if(!k.league.trim())return 'Enter the league name shown on the trade site.';
+  const old={...config};globalShortcut.unregisterAll();
+  for(const x of KEYS)config[x]=k[x];config.league=k.league.trim();config.prices=k.prices==='window'?'window':'browser';const failed=register();globalShortcut.unregisterAll();registered=false;
   if(failed.length){const bad=failed.map(x=>k[x]).join(' and ');Object.assign(config,old);return bad+' cannot be used. Another program may be using it.'}
   saveConfig();return ''
  });
@@ -119,4 +151,4 @@ app.on('before-quit',()=>{quitting=true});
 app.on('will-quit',()=>globalShortcut.unregisterAll());
 app.on('window-all-closed',()=>app.quit());
 const ready=app.whenReady().then(start);
-module.exports={ready,windows:()=>({tracker,overlay}),pressed,config:()=>config,openSettings,settingsWindow:()=>settings};
+module.exports={ready,windows:()=>({tracker,overlay}),pressed,config:()=>config,open,tradeWindow:()=>tradeWindow,openSettings,settingsWindow:()=>settings};

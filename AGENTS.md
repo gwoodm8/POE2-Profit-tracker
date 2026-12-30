@@ -56,11 +56,14 @@ Changing the storage key or renaming fields would lose the user's trades. Old sa
 
 ## Windows overlay
 
-`overlay/` is an Electron app that runs this same page and adds two in-game key binds. F6 saves the hovered item before corrupting. F7 matches a corrupted item to a saved one and asks before recording the result. The user can change both keys.
+`overlay/` is an Electron app that runs this same page and adds three in-game key binds. F6 saves the hovered item before corrupting. F7 matches a corrupted item to a saved one and asks before recording the result. F8 opens a price check. The user can change all three keys.
 
 - `bridge.js` runs inside `index.html` and calls its functions directly, so both share one trade list. It uses `db`, `editing`, `parse`, `readMods`, `sameItem`, `detect`, `detected`, `baseOf`, `qualityOf`, `qualityKind`, `qualityWords`, `listingFromText`, `itemIcon`, `cost`, `fmt`, `persist` and the element ids `editor` and `ledger`. If you rename or change one, update `bridge.js` too.
 - `main.js` handles windows and key binds. `native.js` holds the only Windows calls. Each key press sends one Ctrl+C to the game and nothing else. Do not add clicks, mouse movement, several game actions per key or memory reading, because those risk breaking the game's rules.
 - The keys are active only while a window titled `Path of Exile 2` is in front.
+- F8 checks a price. `trade.js` turns the copied text into a filled-in search and opens the official trade page, in the browser or in a window over the game. Do not call `/api/trade2/` directly: GGG's developer page does not allow use of its undocumented website APIs. Do not read prices off the page either.
+- `stats.json` maps stat text to trade site ids. It comes from Exiled Exchange 2 (MIT, see `THIRD-PARTY.txt`). After a game patch, rebuild it with `make-stats.py`. Some stats have separate local and global ids, so the search accepts either.
+- The league is a setting. Update the default in `main.js` when a new league starts.
 - The app has its own saved trades, separate from the website. The user moves them with Export and Import backup. Keep the `tracker://app/` address, or the app's trades are lost.
 - The app contains a copy of `index.html` from when it was built. Website changes reach it only after a new build.
 - To test, run `npm ci` and `npm test` in `overlay/`. The `Overlay` GitHub workflow runs the same test on Windows and builds the installer.
@@ -109,6 +112,7 @@ Apply the user's Website Design & Anti-AI-Cliché Rule Book to tracker changes.
 
 Newest first.
 
+- 2026-12-30, Claude: added a price check key that opens a filled-in search on the official trade page.
 - 2026-12-30, Claude: added the Windows overlay in `overlay/` with key binds for buying and recording Vaal Orb results.
 - 2026-12-29, Claude: added ascending and descending sorting to the column headings.
 - 2026-12-29, ChatGPT: documented the website design, accessibility and browser checks in AGENTS.md.
