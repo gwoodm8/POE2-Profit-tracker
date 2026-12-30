@@ -1,0 +1,24 @@
+{
+  "name": "poe2-profit-tracker-overlay",
+  "productName": "PoE 2 Profit Tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Saves Path of Exile 2 items before and after a Vaal Orb from in-game key binds",
+  "author": "gwoodm8",
+  "main": "main.js",
+  "scripts": {
+    "sync": "node -e \"const f=require('fs');f.mkdirSync('app',{recursive:true});f.copyFileSync('../index.html','app/index.html')\"",
+    "start": "npm run sync && electron .",
+    "test": "npm run sync && electron test/e2e.js",
+    "dist": "npm run sync && electron-builder --win --x64 --publish never"
+  },
+  "dependencies": { "koffi": "3.6.0" },
+  "devDependencies": { "electron": "45.8.3", "electron-builder": "^26.0.0" },
+  "build": {
+    "appId": "io.github.gwoodm8.poe2profittracker",
+    "files": ["main.js", "native.js", "preload.js", "bridge.js", "overlay.html", "settings.html", "icon.png", "app/index.html"],
+    "asarUnpack": ["**/*.node"],
+    "win": { "target": "nsis", "icon": "icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "PoE2-Profit-Tracker-Setup.exe" }
+  }
+}

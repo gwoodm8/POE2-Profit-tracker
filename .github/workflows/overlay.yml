@@ -1,0 +1,26 @@
+name: Overlay
+on:
+  push:
+    paths: ['overlay/**', 'index.html', '.github/workflows/overlay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: overlay } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: overlay
+          path: |
+            overlay/dist/*.exe
+            overlay/test/shots/*.png

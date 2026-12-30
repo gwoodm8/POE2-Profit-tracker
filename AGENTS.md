@@ -54,6 +54,17 @@ Changing the storage key or renaming fields would lose the user's trades. Old sa
 
 **Icons** (`art`, `itemIcon`): stored as data URLs. There is art for Hammer of Faith, Chernobog's Pillar, Hallowed Monarch and Headhunter. Other items use a simple outline for their class.
 
+## Windows overlay
+
+`overlay/` is an Electron app that runs this same page and adds two in-game key binds. F6 saves the hovered item before corrupting. F7 matches a corrupted item to a saved one and asks before recording the result. The user can change both keys.
+
+- `bridge.js` runs inside `index.html` and calls its functions directly, so both share one trade list. It uses `db`, `editing`, `parse`, `readMods`, `sameItem`, `detect`, `detected`, `baseOf`, `qualityOf`, `qualityKind`, `qualityWords`, `listingFromText`, `itemIcon`, `cost`, `fmt`, `persist` and the element ids `editor` and `ledger`. If you rename or change one, update `bridge.js` too.
+- `main.js` handles windows and key binds. `native.js` holds the only Windows calls. Each key press sends one Ctrl+C to the game and nothing else. Do not add clicks, mouse movement, several game actions per key or memory reading, because those risk breaking the game's rules.
+- The keys are active only while a window titled `Path of Exile 2` is in front.
+- The app has its own saved trades, separate from the website. The user moves them with Export and Import backup. Keep the `tracker://app/` address, or the app's trades are lost.
+- The app contains a copy of `index.html` from when it was built. Website changes reach it only after a new build.
+- To test, run `npm ci` and `npm test` in `overlay/`. The `Overlay` GitHub workflow runs the same test on Windows and builds the installer.
+
 ## Default rates per div
 
 Set 29 December 2026. The user can change them under Exchange rates.
@@ -98,6 +109,7 @@ Apply the user's Website Design & Anti-AI-Cliché Rule Book to tracker changes.
 
 Newest first.
 
+- 2026-12-30, Claude: added the Windows overlay in `overlay/` with key binds for buying and recording Vaal Orb results.
 - 2026-12-29, Claude: added ascending and descending sorting to the column headings.
 - 2026-12-29, ChatGPT: documented the website design, accessibility and browser checks in AGENTS.md.
 - 2026-12-29, Claude: added these notes.

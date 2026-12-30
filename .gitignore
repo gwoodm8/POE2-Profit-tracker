@@ -1,0 +1,4 @@
+node_modules/
+overlay/dist/
+overlay/app/index.html
+overlay/test/shots/

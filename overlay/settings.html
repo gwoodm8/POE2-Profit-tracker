@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'"><title>Key binds</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#0c1016;color:#f4f6f9;font:15px/1.5 system-ui,sans-serif;display:grid;gap:16px}
+h1{font-size:24px;line-height:1.2;font-weight:550;letter-spacing:-.02em;margin:0}p{margin:0;color:#b5bfcd}
+label{display:grid;grid-template-columns:1fr 176px;align-items:center;gap:16px}
+input,button{font:inherit;color:#f4f6f9;background:#151c26;border:1px solid #738297;border-radius:4px;min-height:44px;padding:8px 16px;width:100%}
+input{text-align:center;cursor:pointer}button{background:#ffb45e;color:#0c1016;border-color:transparent;font-weight:550;cursor:pointer;width:auto;justify-self:start}
+button:hover{background:#ffcb8e}:focus-visible{outline:2px solid #f4f6f9;outline-offset:3px}#status{min-height:24px}
+</style>
+<h1>Key binds</h1><p>Select a box and press the key you want. These only work while Path of Exile 2 is in front, so pick keys you don't use in game.</p>
+<label>Save an item you are buying<input id="buy" readonly></label><label>Record the Vaal Orb result<input id="result" readonly></label>
+<button id="save">Save key binds</button><p id="status" role="status"></p>
+<script>
+const $=id=>document.getElementById(id),names={' ':'Space',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right'};
+overlay.keys().then(k=>{$('buy').value=k.buy;$('result').value=k.result});
+for(const id of ['buy','result'])$(id).onkeydown=e=>{
+ if(e.key==='Tab'||['Control','Shift','Alt','Meta'].includes(e.key))return;
+ e.preventDefault();
+ const key=/^Key[A-Z]$/.test(e.code)?e.code[3]:/^Digit\d$/.test(e.code)?e.code[5]:/^Numpad\d$/.test(e.code)?'num'+e.code[6]:names[e.key]||e.key,mods=[e.ctrlKey&&'Control',e.altKey&&'Alt',e.shiftKey&&'Shift'].filter(Boolean);
+ if(!mods.length&&!/^(F\d+|num\d|Insert|Home|End|PageUp|PageDown|Pause)$/.test(key)){$('status').textContent='Use a function key, or add Ctrl, Alt or Shift so you can still type in chat.';return}
+ if(mods.join()==='Control'&&key==='C'){$('status').textContent='Ctrl+C is how the game copies items, so it cannot be used.';return}
+ $(id).value=[...mods,key].join('+');$('status').textContent=''
+};
+$('save').onclick=async()=>{$('status').textContent=await overlay.setKeys({buy:$('buy').value,result:$('result').value})||'Saved. The new keys work now.'};
+</script></html>

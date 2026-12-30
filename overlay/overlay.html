@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src data:;style-src 'unsafe-inline';script-src 'unsafe-inline'"><title>Tracker overlay</title>
+<style>
+:root{color-scheme:dark;--ink:#f4f6f9;--mute:#b5bfcd;--paper:#0c1016;--surface:#151c26;--rule:#313b48;--edge:#738297;--accent:#ffb45e;--roll:#aaa7ff}
+*{box-sizing:border-box}html{overflow:hidden}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums;user-select:none}
+#box{border:1px solid var(--edge);max-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--rule);-webkit-app-region:drag}
+h1{font-size:17px;line-height:1.3;font-weight:600;letter-spacing:-.01em;margin:0;flex:1}
+main{padding:16px;overflow:auto;display:grid;gap:16px;min-height:0}
+p{margin:0;color:var(--mute)}small{font-size:13px;color:var(--mute)}
+button,input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:4px;min-height:40px;padding:4px 16px}
+button{font-weight:550;cursor:pointer;background:transparent;-webkit-app-region:no-drag}
+button:hover{background:#253142}button:active{transform:scale(.98)}
+.primary{background:var(--accent);color:var(--paper);border-color:transparent}.primary:hover{background:#ffcb8e}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#close{border-color:transparent;min-height:32px;padding:0 8px}
+.item{display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 16px;align-items:center}
+.item>div:last-child{display:grid}.item b{font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row input{width:0;flex:1;min-width:96px}
+.rolls{color:var(--roll);font-size:14px}.rolls .diff{color:var(--accent)}
+.options{display:grid;border-top:1px solid var(--rule);margin:0 -16px -16px;max-height:420px;overflow:auto;scrollbar-width:thin}
+.options button{display:grid;gap:4px;text-align:left;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:8px 16px;font-weight:400}
+.options button:active{transform:none;background:#2d3b4f}.options button:focus-visible{outline-offset:-3px}
+.options strong{font-weight:600}
+</style>
+<div id="box"><header><h1 id="title" role="status"></h1><button id="close" aria-label="Close">✕</button></header><main id="main"></main></div>
+<script>
+const box=document.getElementById('box'),main=document.getElementById('main');
+let timer,hover=false,view;
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!==null&&k!==undefined&&k!==''));return e}
+const button=(text,action,primary)=>el('button',{textContent:text,className:primary?'primary':'',onclick:()=>overlay.act(action)});
+function item(i){const icon=el('div');icon.innerHTML=i.icon;return el('div',{className:'item'},icon,el('div',{},el('b',{textContent:i.name}),el('small',{textContent:i.facts})))}
+function price(v,after){
+ const amount=el('input',{type:'number',min:'0',step:'any',placeholder:'Buy price',ariaLabel:'Buy price',value:v.buy>0?v.buy:''}),unit=el('select',{ariaLabel:'Currency'},...['Div','Chaos'].map(x=>el('option',{textContent:x,selected:x===v.bc})));
+ const form=el('form',{className:'row'},amount,unit,el('button',{textContent:'Save price',className:v.needsPrice?'primary':''}));
+ form.onsubmit=e=>{e.preventDefault();if(amount.valueAsNumber>0)overlay.act({do:'price',id:v.id,buy:amount.valueAsNumber,bc:unit.value,after,done:true});else amount.focus()};
+ return form
+}
+function rolls(list){return el('div',{className:'rolls'},...list.map(r=>el('div',{textContent:r.text??r,className:r.same===false?'diff':''})))}
+const left=v=>v.left?v.left+' waiting to be corrupted':'None left waiting to be corrupted';
+const parts={
+ message:v=>[v.text&&el('p',{textContent:v.text})],
+ duplicate:v=>[item(v.item),el('p',{textContent:v.text}),el('div',{className:'row'},button(v.result?'Record it anyway':'Save another one',{do:v.result?'recordAnyway':'buyAgain',source:v.source}))],
+ bought:v=>[item(v.item),rolls(v.rolls),v.needsPrice?el('p',{textContent:'No price was found on the item. Enter what you paid.'}):null,price(v),
+  v.last?el('div',{className:'row'},button('Same as last time: '+v.last.buy+' '+v.last.bc.toLowerCase(),{do:'price',id:v.id,...v.last,done:true})):null,
+  el('p',{textContent:(v.cost?'Cost so far '+v.cost+' div'+(v.quality?' with '+v.quality:'')+'. ':'')+left(v)+'.'}),el('div',{className:'row'},button('Undo',{do:'undo',done:true}))],
+ confirm:v=>[item(v.item),el('div',{},el('strong',{textContent:v.option.outcome}),v.option.detail?el('div',{className:'rolls',textContent:v.option.detail}):''),
+  el('p',{textContent:'Matches the one you bought for '+v.option.price+(v.option.batch?' ('+v.option.batch+')':'')+': '+v.option.facts+'.'}),
+  el('div',{className:'row'},button('Yes, save it',{do:'choose',id:v.option.id,source:v.source,done:true},true),button('No, show the list',{do:'list',source:v.source}))],
+ pick:v=>[item(v.item),el('p',{textContent:v.text}),el('div',{className:'row'},button('Add it as a new item',{do:'addNew',source:v.source},!v.options.length)),
+  v.options.length?el('div',{className:'options'},...v.options.map(o=>el('button',{onclick:()=>overlay.act({do:'choose',id:o.id,source:v.source,done:true})},
+   el('span',{},el('strong',{textContent:o.price}),' '+o.facts+(o.batch?', '+o.batch:'')),o.otherLevel?el('small',{textContent:'Different item level, so probably not this one'}):null,rolls(o.rolls)))):null],
+ done:v=>[item(v.item),v.detail?el('div',{className:'rolls',textContent:v.detail}):null,v.needsPrice?price(v,true):null,
+  el('p',{textContent:(v.cost?'Total cost '+v.cost+' div. ':'')+left(v)+'.'}),el('div',{className:'row'},button('Undo',{do:'undo',done:true}))]
+};
+function arm(){clearTimeout(timer);if(view&&!hover&&!document.hasFocus()&&(view.type==='message'||(view.type==='bought'||view.type==='done')&&!view.needsPrice))timer=setTimeout(()=>overlay.hide(),view.type==='message'?5000:7000)}
+overlay.onView(v=>{
+ view=v;hover=false;document.getElementById('title').textContent=v.title;main.replaceChildren(...parts[v.type](v).filter(Boolean));main.scrollTop=0;
+ box.style.maxHeight='none';overlay.height(Math.min(box.offsetHeight,760));box.style.maxHeight='';arm()
+});
+document.onmouseenter=()=>{hover=true;arm()};document.onmouseleave=()=>{hover=false;arm()};window.onblur=arm;window.onfocus=arm;
+document.getElementById('close').onclick=()=>overlay.hide();
+document.onkeydown=e=>{if(e.key==='Escape')overlay.hide()};
+</script></html>

@@ -1,0 +1,122 @@
+const {app,BrowserWindow,globalShortcut,clipboard,ipcMain,screen,Tray,Menu,protocol,net,shell}=require('electron');
+const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),native=require('./native');
+const GAME='Path of Exile 2',HOME='tracker://app/index.html',WIDTH=440;
+const file=n=>path.join(__dirname,n),pause=ms=>new Promise(r=>setTimeout(r,ms));
+let tracker,overlay,settings,tray,quitting=false,config,configPath,registered=false,busy=false,lastPress=0,game=0;
+const defaults={buy:'F6',result:'F7',x:null,y:null};
+
+// A fixed address keeps saved trades in place when the app is updated.
+protocol.registerSchemesAsPrivileged([{scheme:'tracker',privileges:{standard:true,secure:true}}]);
+if(!app.requestSingleInstanceLock())app.quit();
+app.on('second-instance',()=>showTracker());
+
+function saveConfig(){fs.writeFileSync(configPath,JSON.stringify(config,null,1))}
+function showTracker(){if(!tracker)return;tracker.show();if(tracker.isMinimized())tracker.restore();tracker.focus()}
+function lock(win){
+ win.webContents.setWindowOpenHandler(({url})=>{if(/^https:/.test(url))shell.openExternal(url);return {action:'deny'}});
+ win.webContents.on('will-navigate',e=>e.preventDefault())
+}
+async function ask(call,...args){return tracker.webContents.executeJavaScript('overlayBridge.'+call+'('+args.map(a=>JSON.stringify(a)).join(',')+')')}
+async function backup(){
+ // A second copy of the trades on disk, in case the app's browser storage is ever cleared.
+ try{
+  const p=path.join(app.getPath('userData'),'trades-backup.json'),text=await ask('backup');
+  if(!JSON.parse(text).rows.length&&fs.existsSync(p))return;
+  fs.writeFileSync(p+'.tmp',text);fs.renameSync(p+'.tmp',p)
+ }catch{}
+}
+
+function place(height){
+ const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+ const inside=config.x!==null&&config.x>=area.x&&config.x+WIDTH<=area.x+area.width&&config.y>=area.y&&config.y<area.y+area.height-80;
+ const h=Math.min(height,area.height-32),x=inside?config.x:Math.round(area.x+(area.width-WIDTH)/2),y=Math.min(inside?config.y:area.y+64,area.y+area.height-h);
+ overlay.setBounds({x,y,width:WIDTH,height:h})
+}
+function present(view){if(view)overlay.webContents.send('view',view)}
+function dismiss(){
+ const focused=overlay.isFocused();overlay.hide();
+ if(focused&&game)native.focus(game)
+}
+
+// One key press sends one Ctrl+C, the same as copying the item by hand.
+async function copyItem(){
+ const count=native.clipboardCount(),had=await clipboard.has('text/plain').catch(()=>false)?await clipboard.readText().catch(()=>null):null;
+ if(!native.sendCopy())return '';
+ for(let i=0;i<40;i++){
+  await pause(20);
+  if(native.clipboardCount()===count)continue;
+  await pause(20);
+  const text=await clipboard.readText().catch(()=>'');
+  if(/^Item Class:/im.test(text)){if(had)await clipboard.writeText(had).catch(()=>{});return text}
+ }
+ return ''
+}
+async function pressed(which){
+ const now=Date.now(),repeat=now-lastPress<400;lastPress=now;
+ if(repeat||busy)return;
+ const front=native.foreground();if(front.title!==GAME)return;
+ busy=true;game=front.handle;
+ try{present(await ask(which,await copyItem()))}
+ catch(e){present({type:'message',title:'Something went wrong',text:String(e.message||e)})}
+ finally{busy=false}
+}
+function register(){
+ const failed=[];
+ for(const which of ['buy','result']){try{if(!globalShortcut.register(config[which],()=>pressed(which)))failed.push(which)}catch{failed.push(which)}}
+ registered=true;return failed
+}
+// The keys belong to the overlay only while the game is in front. Everywhere else they work as normal.
+function watchGame(){
+ const inGame=native.foreground().title===GAME;
+ if(inGame&&!registered){
+  const failed=register();
+  if(failed.length)present({type:'message',title:'Key bind unavailable',text:failed.map(k=>config[k]).join(' and ')+' is used by another program. Choose a different key in the tracker under Overlay.'})
+ }else if(!inGame&&registered){globalShortcut.unregisterAll();registered=false}
+}
+
+function openSettings(){
+ if(settings){settings.focus();return}
+ settings=new BrowserWindow({width:480,height:440,resizable:false,parent:tracker,modal:false,title:'Key binds',backgroundColor:'#0c1016',autoHideMenuBar:true,webPreferences:{preload:file('preload.js')}});
+ settings.removeMenu();lock(settings);settings.loadFile(file('settings.html'));settings.on('closed',()=>settings=null)
+}
+
+async function start(){
+ configPath=path.join(app.getPath('userData'),'overlay-settings.json');
+ try{config={...defaults,...JSON.parse(fs.readFileSync(configPath,'utf8'))}}catch{config={...defaults}}
+ protocol.handle('tracker',r=>new URL(r.url).pathname==='/index.html'?net.fetch(pathToFileURL(file('app/index.html')).href):new Response('',{status:404}));
+ const menu=[{label:'Open tracker',click:showTracker},{label:'Key binds',click:openSettings},{type:'separator'},{label:'Quit',click:()=>{quitting=true;app.quit()}}];
+ Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'Overlay',submenu:menu.slice(1)},{role:'editMenu'},{label:'View',submenu:[{role:'zoomIn'},{role:'zoomOut'},{role:'resetZoom'}]}]));
+ tracker=new BrowserWindow({width:1280,height:900,title:'PoE 2 profit tracker',icon:file('icon.png'),backgroundColor:'#0c1016',webPreferences:{backgroundThrottling:false}});
+ lock(tracker);
+ tracker.on('close',e=>{if(!quitting){e.preventDefault();tracker.hide()}});
+ tracker.webContents.on('did-finish-load',()=>tracker.webContents.executeJavaScript(fs.readFileSync(file('bridge.js'),'utf8')).then(backup));
+ overlay=new BrowserWindow({width:WIDTH,height:200,show:false,frame:false,resizable:false,skipTaskbar:true,alwaysOnTop:true,fullscreenable:false,title:'Tracker overlay',backgroundColor:'#0c1016',webPreferences:{preload:file('preload.js'),backgroundThrottling:false}});
+ overlay.setAlwaysOnTop(true,'screen-saver');lock(overlay);
+ overlay.on('close',e=>{if(!quitting){e.preventDefault();overlay.hide()}});
+ let moving=false;overlay.on('will-move',()=>moving=true);
+ overlay.on('moved',()=>{if(!moving)return;moving=false;[config.x,config.y]=overlay.getPosition();saveConfig()});
+ ipcMain.on('height',(e,h)=>{if(e.sender!==overlay.webContents)return;place(Math.ceil(h));if(!overlay.isVisible())overlay.showInactive()});
+ ipcMain.on('hide',e=>{if(e.sender===overlay.webContents)dismiss()});
+ ipcMain.on('act',async(e,a)=>{
+  if(e.sender!==overlay.webContents)return;
+  try{present(await ask('act',a));backup()}catch(err){present({type:'message',title:'Something went wrong',text:String(err.message||err)})}
+  if(a.done&&overlay.isFocused()&&game)native.focus(game)
+ });
+ ipcMain.handle('keys',()=>({buy:config.buy,result:config.result}));
+ ipcMain.handle('setKeys',(e,k)=>{
+  if(!k.buy||!k.result)return 'Choose a key for both.';
+  if(k.buy===k.result)return 'Use a different key for each.';
+  const old={buy:config.buy,result:config.result};globalShortcut.unregisterAll();
+  config.buy=k.buy;config.result=k.result;const failed=register();globalShortcut.unregisterAll();registered=false;
+  if(failed.length){const bad=failed.map(x=>k[x]).join(' and ');Object.assign(config,old);return bad+' cannot be used. Another program may be using it.'}
+  saveConfig();return ''
+ });
+ await Promise.all([tracker.loadURL(HOME),overlay.loadFile(file('overlay.html'))]);
+ tray=new Tray(file('icon.png'));tray.setToolTip('PoE 2 profit tracker');tray.setContextMenu(Menu.buildFromTemplate(menu));tray.on('click',showTracker);
+ setInterval(watchGame,300);setInterval(backup,60000)
+}
+app.on('before-quit',()=>{quitting=true});
+app.on('will-quit',()=>globalShortcut.unregisterAll());
+app.on('window-all-closed',()=>app.quit());
+const ready=app.whenReady().then(start);
+module.exports={ready,windows:()=>({tracker,overlay}),pressed,config:()=>config,openSettings,settingsWindow:()=>settings};
