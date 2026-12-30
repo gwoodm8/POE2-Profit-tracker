@@ -1,9 +1,10 @@
 const {app,BrowserWindow,globalShortcut,clipboard,ipcMain,screen,Tray,Menu,protocol,net,shell}=require('electron');
-const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),native=require('./native'),trade=require('./trade');
+const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),native=require('./native'),trade=require('./trade'),createUpdater=require('./updater');
 const GAME='Path of Exile 2',HOME='tracker://app/index.html',WIDTH=440;
 const file=n=>path.join(__dirname,n),pause=ms=>new Promise(r=>setTimeout(r,ms));
 let tracker,overlay,settings,tray,quitting=false,config,configPath,registered=false,busy=false,lastPress=0,game=0;
 const KEYS=['buy','result','price'],defaults={buy:'F6',result:'F7',price:'F8',league:'Conquerors of Wraeclast',prices:'browser',x:null,y:null};
+const hooks={engine:null};let updater=null;
 let priced=null,tradeWindow=null;const open={browser:url=>shell.openExternal(url),window:showTrade};
 
 // A fixed address keeps saved trades in place when the app is updated.
@@ -113,9 +114,14 @@ async function start(){
  configPath=path.join(app.getPath('userData'),'overlay-settings.json');
  try{config={...defaults,...JSON.parse(fs.readFileSync(configPath,'utf8'))}}catch{config={...defaults}}
  protocol.handle('tracker',r=>new URL(r.url).pathname==='/index.html'?net.fetch(pathToFileURL(file('app/index.html')).href):new Response('',{status:404}));
- const menu=[{label:'Open tracker',click:showTracker},{label:'Key binds and price checks',click:openSettings},{type:'separator'},{label:'Quit',click:()=>{quitting=true;app.quit()}}];
+ const engine=hooks.engine||(app.isPackaged?require('electron-updater').autoUpdater:null);
+ if(engine)updater=createUpdater({engine,current:app.getVersion(),show:s=>{if(tracker&&!tracker.isDestroyed())tracker.webContents.send('updateState',s)},
+  beforeRestart:async()=>{await backup();tracker.webContents.session.flushStorageData();quitting=true}});
+ ipcMain.on('updateHello',e=>{if(updater&&e.sender===tracker.webContents)e.sender.send('updateState',updater.state())});
+ ipcMain.on('update',e=>{if(updater&&e.sender===tracker.webContents)updater.press()});
+ const menu=[{label:'Open tracker',click:showTracker},{label:'Key binds and price checks',click:openSettings},{label:'Check for updates',click:()=>{showTracker();updater?.check(true)}},{type:'separator'},{label:'Quit',click:()=>{quitting=true;app.quit()}}];
  Menu.setApplicationMenu(Menu.buildFromTemplate([{label:'Overlay',submenu:menu.slice(1)},{role:'editMenu'},{label:'View',submenu:[{role:'zoomIn'},{role:'zoomOut'},{role:'resetZoom'}]}]));
- tracker=new BrowserWindow({width:1280,height:900,title:'PoE 2 profit tracker',icon:file('icon.png'),backgroundColor:'#0c1016',webPreferences:{backgroundThrottling:false}});
+ tracker=new BrowserWindow({width:1280,height:900,title:'PoE 2 profit tracker',icon:file('icon.png'),backgroundColor:'#0c1016',webPreferences:{preload:file('tracker-preload.js'),backgroundThrottling:false}});
  lock(tracker);
  tracker.on('close',e=>{if(!quitting){e.preventDefault();tracker.hide()}});
  tracker.webContents.on('did-finish-load',()=>tracker.webContents.executeJavaScript(fs.readFileSync(file('bridge.js'),'utf8')).then(backup));
@@ -145,10 +151,11 @@ async function start(){
  });
  await Promise.all([tracker.loadURL(HOME),overlay.loadFile(file('overlay.html'))]);
  tray=new Tray(file('icon.png'));tray.setToolTip('PoE 2 profit tracker');tray.setContextMenu(Menu.buildFromTemplate(menu));tray.on('click',showTracker);
- setInterval(watchGame,300);setInterval(backup,60000)
+ setInterval(watchGame,300);setInterval(backup,60000);
+ if(updater){setTimeout(()=>updater.check(false),3000);setInterval(()=>updater.check(false),6*3600e3)}
 }
 app.on('before-quit',()=>{quitting=true});
 app.on('will-quit',()=>globalShortcut.unregisterAll());
 app.on('window-all-closed',()=>app.quit());
 const ready=app.whenReady().then(start);
-module.exports={ready,windows:()=>({tracker,overlay}),pressed,config:()=>config,open,tradeWindow:()=>tradeWindow,openSettings,settingsWindow:()=>settings};
+module.exports={ready,hooks,updater:()=>updater,windows:()=>({tracker,overlay}),pressed,config:()=>config,open,tradeWindow:()=>tradeWindow,openSettings,settingsWindow:()=>settings};

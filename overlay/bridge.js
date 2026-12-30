@@ -114,4 +114,15 @@ window.overlayBridge=(()=>{
   return null
  }
  return {buy,result,act,describe:text=>describe(text),backup:()=>JSON.stringify(db)}
-})();true
+})();
+// The update button sits beside Exchange rates. Only the app has it, not the website.
+if(window.appUpdate&&!$('appUpdate')){
+ const b=document.createElement('button');b.id='appUpdate';b.type='button';b.style.fontVariantNumeric='tabular-nums';
+ const words={idle:()=>'Check for updates',checking:()=>'Checking…',latest:()=>'Up to date',available:s=>'Update to '+s.version,downloading:s=>'Downloading '+s.percent+'%',ready:()=>'Restart to update',failed:()=>'Update failed. Try again'};
+ b.onclick=()=>appUpdate.press();$('rates').before(b);
+ const said=document.createElement('span');said.setAttribute('role','status');said.style.cssText='position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden';b.after(said);
+ appUpdate.onState(s=>{
+  b.textContent=words[s.step](s);b.title='You have version '+s.current;b.disabled=s.step==='checking'||s.step==='downloading';
+  b.style.borderColor=['available','ready'].includes(s.step)?'var(--accent)':'';if(s.step!=='downloading'&&s.step!=='idle')said.textContent=b.textContent
+ })
+}true

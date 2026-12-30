@@ -1,7 +1,7 @@
 {
   "name": "poe2-profit-tracker-overlay",
   "productName": "PoE 2 Profit Tracker",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Saves Path of Exile 2 items before and after a Vaal Orb from in-game key binds",
   "author": "gwoodm8",
@@ -12,13 +12,47 @@
     "test": "npm run sync && electron test/e2e.js",
     "dist": "npm run sync && electron-builder --win --x64 --publish never"
   },
-  "dependencies": { "koffi": "3.6.0" },
-  "devDependencies": { "electron": "45.8.3", "electron-builder": "^26.0.0" },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "koffi": "3.6.0"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "^26.0.0"
+  },
   "build": {
     "appId": "io.github.gwoodm8.poe2profittracker",
-    "files": ["main.js", "native.js", "preload.js", "bridge.js", "trade.js", "stats.json", "THIRD-PARTY.txt", "overlay.html", "settings.html", "icon.png", "app/index.html"],
-    "asarUnpack": ["**/*.node"],
-    "win": { "target": "nsis", "icon": "icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "PoE2-Profit-Tracker-Setup.exe" }
+    "files": [
+      "main.js",
+      "native.js",
+      "preload.js",
+      "tracker-preload.js",
+      "updater.js",
+      "bridge.js",
+      "trade.js",
+      "stats.json",
+      "THIRD-PARTY.txt",
+      "overlay.html",
+      "settings.html",
+      "icon.png",
+      "app/index.html"
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "PoE2-Profit-Tracker-Setup.exe"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "gwoodm8",
+      "repo": "POE2-Profit-tracker"
+    }
   }
 }

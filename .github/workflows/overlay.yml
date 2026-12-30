@@ -5,8 +5,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency: { group: "overlay-${{ github.ref }}" }
+env:
+  VERSION: 1.2.${{ github.run_number }}
 jobs:
-  windows:
+  build:
     runs-on: windows-latest
     timeout-minutes: 20
     defaults: { run: { working-directory: overlay } }
@@ -16,6 +19,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm test
+      - run: npm version ${{ env.VERSION }} --no-git-tag-version
       - run: npm run dist
       - name: Install and start the built app
         shell: pwsh
@@ -35,4 +39,36 @@ jobs:
           name: overlay
           path: |
             overlay/dist/*.exe
+            overlay/dist/*.blockmap
+            overlay/dist/latest.yml
             overlay/test/shots/*.png
+  # The update button in the app downloads from these releases. Only tested builds of main get here.
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: overlay, path: files }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "v$VERSION" files/dist/*.exe files/dist/*.blockmap files/dist/latest.yml --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$VERSION" --notes "Windows overlay for the PoE 2 profit tracker. This product isn't affiliated with or endorsed by Grinding Gear Games in any way."
+  # Installs an older build and updates it with the button, as a user would.
+  update:
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: overlay } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm version 1.1.${{ github.run_number }} --no-git-tag-version
+      - run: npm run dist
+      - shell: pwsh
+        run: |
+          Start-Process dist\PoE2-Profit-Tracker-Setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'PoE 2 Profit Tracker.exe' | Select-Object -First 1
+          node test/update.js $exe.FullName $env:VERSION
+          exit $LASTEXITCODE

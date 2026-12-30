@@ -65,8 +65,9 @@ Changing the storage key or renaming fields would lose the user's trades. Old sa
 - `stats.json` maps stat text to trade site ids. It comes from Exiled Exchange 2 (MIT, see `THIRD-PARTY.txt`). After a game patch, rebuild it with `make-stats.py`. Some stats have separate local and global ids, so the search accepts either.
 - The league is a setting. Update the default in `main.js` when a new league starts.
 - The app has its own saved trades, separate from the website. The user moves them with Export and Import backup. Keep the `tracker://app/` address, or the app's trades are lost.
-- The app contains a copy of `index.html` from when it was built. Website changes reach it only after a new build.
-- To test, run `npm ci` and `npm test` in `overlay/`. The `Overlay` GitHub workflow runs the same test on Windows and builds the installer.
+- The app contains a copy of `index.html` from when it was built. Every push to `main` that changes `index.html` or `overlay/` builds a new version. If the Windows tests pass, it is published as a GitHub release and the app's update button offers it. Do not delete the newest release or change the app id, or updates stop working.
+- `updater.js` runs the update button that `bridge.js` adds beside Exchange rates. It never downloads or restarts without a click. The workflow sets version numbers, so leave the one in `package.json` alone.
+- To test, run `npm ci` and `npm test` in `overlay/`. The `Overlay` GitHub workflow runs the same test on Windows, builds the installer, and checks that an older install can update with its trades kept.
 
 ## Default rates per div
 
@@ -112,6 +113,7 @@ Apply the user's Website Design & Anti-AI-Cliché Rule Book to tracker changes.
 
 Newest first.
 
+- 2026-12-30, Claude: added an update button to the Windows app and automatic releases for it.
 - 2026-12-30, Claude: added a price check key that opens a filled-in search on the official trade page.
 - 2026-12-30, Claude: added the Windows overlay in `overlay/` with key binds for buying and recording Vaal Orb results.
 - 2026-12-29, Claude: added ascending and descending sorting to the column headings.

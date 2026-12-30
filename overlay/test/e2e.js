@@ -8,6 +8,9 @@ function hammer({sockets=3,dmg=230,aps=10,quality=0,level=82,corrupt=false,encha
  return ['Item Class: Two Hand Maces','Rarity: Unique','The Hammer of Faith','Giant Maul','--------',...(quality?['Quality: +'+quality+'% (augmented)']:[]),'Physical Damage: 200-300 (augmented)','--------','Requires: Level 61, 86 Str','--------','Sockets: '+'S '.repeat(sockets),'--------','Item Level: '+level,'--------',
  ...(enchant?['{ Corruption Enhancement }',enchant,'--------']:[]),'{ Unique Modifier — Damage, Physical }',dmg+'(200-250)% increased Physical Damage','{ Unique Modifier — Speed }',aps+'(5-10)% reduced Attack Speed',...(corrupt?['--------','Corrupted']:[]),...(note?['--------','Note: '+note]:[])].join('\r\n')
 }
+// A stand-in for the release server, so the button can be tested without a real update.
+const engine=Object.assign(new (require('events'))(),{newer:false,broken:false,restarted:0,async checkForUpdates(){await pause(150);if(this.broken)throw Error('offline');return {isUpdateAvailable:this.newer,updateInfo:{version:'9.9.9'}}},async downloadUpdate(){this.emit('download-progress',{percent:42.7});await pause(600);if(this.broken)throw Error('offline')},quitAndInstall(){this.restarted++}});
+main.hooks.engine=engine;
 main.ready.then(async()=>{
  fs.mkdirSync(shots,{recursive:true});
  const {tracker,overlay}=main.windows();
@@ -82,6 +85,16 @@ main.ready.then(async()=>{
  ok('rare search uses its category and stats',q.filters.type_filters.filters.category.option==='accessory.ring'&&q.filters.type_filters.filters.rarity.option==='nonunique'&&q.stats[0].filters.length===3&&q.stats[0].filters.some(f=>f.id==='implicit.stat_4220027924'&&f.value.min===22),JSON.stringify(q));
  t=await key('price','Item Class: Stackable Currency\r\nRarity: Currency\r\nVaal Orb\r\n--------\r\nStack Size: 1/20');ok('currency is explained',/Bulk Item Exchange/.test(t),t);
  ok('price checks do not change trades',await count()===had);
+
+ const says=()=>js(tracker,'document.getElementById("appUpdate").textContent'),push=async ms=>{await js(tracker,'document.getElementById("appUpdate").click()');await pause(ms);return says()};
+ await pause(300);ok('update button is there',await says()==='Check for updates',await says());
+ ok('says when up to date',await push(500)==='Up to date',await says());
+ engine.broken=true;ok('says when a check fails',/failed/.test(await push(500)),await says());engine.broken=false;
+ engine.newer=true;ok('offers a newer version',await push(500)==='Update to 9.9.9',await says());
+ ok('shows download progress',await push(200)==='Downloading 42%',await says());await pause(800);
+ ok('waits for you before restarting',await says()==='Restart to update'&&engine.restarted===0);
+ const small=tracker.getSize();tracker.setSize(500,800);tracker.show();await pause(300);ok('header fits a narrow window',await js(tracker,'document.documentElement.scrollWidth<=innerWidth'));tracker.setSize(...small);await pause(300);await shot(tracker,'update');
+ await push(400);ok('restarts into the update',engine.restarted===1);
 
  // Editing in the tracker while the overlay adds an item must not change the wrong trade.
  await js(tracker,'openTrade(1)');const edited=(await row(1)).raw;await key('buy',hammer({dmg:249,note:'~b/o 9 divine'}));
