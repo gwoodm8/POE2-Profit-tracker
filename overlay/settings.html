@@ -13,11 +13,11 @@ button:hover{background:#ffcb8e}:focus-visible{outline:2px solid #f4f6f9;outline
 <label>Price check an item<input id="price" readonly></label>
 <h2>Price checks</h2>
 <label>League<input id="league" spellcheck="false"></label>
-<label>Open the trade site in<select id="prices"><option value="browser">My browser</option><option value="window">A window over the game</option></select></label>
+<label>Show results in<select id="show"><option value="panel">The overlay</option><option value="browser">My browser</option></select></label>
 <button id="save">Save settings</button><p id="status" role="status"></p>
 <script>
 const $=id=>document.getElementById(id),names={' ':'Space',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right'};
-const all=['buy','result','price','league','prices'];
+const all=['buy','result','price','league','show'];
 overlay.keys().then(k=>{for(const id of all)$(id).value=k[id]});
 for(const id of ['buy','result','price'])$(id).onkeydown=e=>{
  if(e.key==='Tab'||['Control','Shift','Alt','Meta'].includes(e.key))return;

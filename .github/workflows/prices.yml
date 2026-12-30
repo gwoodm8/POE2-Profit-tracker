@@ -1,0 +1,27 @@
+name: Prices
+on:
+  schedule: [{ cron: '23 * * * *' }]
+  push: { branches: [main], paths: ['tools/prices.mjs', '.github/workflows/prices.yml'] }
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: prices
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/prices.mjs /tmp/prices.json
+      # The prices branch only ever holds the latest file, so it is replaced each time.
+      - run: |
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git checkout --orphan prices
+          git rm -rfq .
+          cp /tmp/prices.json prices.json
+          git add prices.json
+          git commit -qm "Latest prices"
+          git push -f origin prices

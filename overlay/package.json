@@ -30,6 +30,8 @@
       "updater.js",
       "bridge.js",
       "trade.js",
+      "trade.css",
+      "prices.js",
       "stats.json",
       "THIRD-PARTY.txt",
       "overlay.html",

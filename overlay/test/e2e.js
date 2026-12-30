@@ -11,6 +11,10 @@ function hammer({sockets=3,dmg=230,aps=10,quality=0,level=82,corrupt=false,encha
 // A stand-in for the release server, so the button can be tested without a real update.
 const engine=Object.assign(new (require('events'))(),{newer:false,broken:false,restarted:0,async checkForUpdates(){await pause(150);if(this.broken)throw Error('offline');return {isUpdateAvailable:this.newer,updateInfo:{version:'9.9.9'}}},async downloadUpdate(){this.emit('download-progress',{percent:42.7});await pause(600);if(this.broken)throw Error('offline')},quitAndInstall(){this.restarted++}});
 main.hooks.engine=engine;
+main.hooks.loadPrices=async()=>({league:'Conquerors of Wraeclast',updated:new Date(Date.now()-20*60e3).toISOString(),chaos:14,uniques:{'The Hammer of Faith|Giant Maul':[[12.5,801,'']],'The Hallowed Monarch|Lavish Crown':[[.5,2901,'']]}});
+// The same layout the real trade page uses for its results, seen on 30 December 2026.
+const result=(n,price,unit)=>'<div class="row"><div class="left"><button class="copy"></button></div><div class="middle"><div class="item-popup">Item '+n+' details</div></div><div class="right"><div class="details"><div class="price"><span class="s sorted"><span class="price-label">Asking Price:</span><br><span>'+price+'</span><span>×</span><span class="currency-text"><span>'+unit+' Orb</span></span></span><span class="s"><span class="price-label">Fee:</span><span>40,547</span></span></div><div class="s info"><span class="profile-link"><a href="#">Seller#'+n+'</a></span><span>listed '+n+' hours ago</span></div><div class="btns"><span class="character-name">Seller</span><div class="btn-group"><button class="btn direct-btn">Travel to Hideout</button></div><span><button class="ignore-btn">Ignore</button></span></div></div></div></div>';
+const tradePage=(title,rows)=>'data:text/html;charset=utf8,'+encodeURIComponent('<!doctype html><title>'+title+'</title><body class="trade"><div class="wrapper"><div class="logo">LOGO</div><div class="content"><div id="trade"><div class="trade__navigation">NAV</div><div class="top">SEARCH</div><div class="results">'+(rows?'<div class="row row-total"><h3>Showing 50 results (107 matched)</h3></div><div class="resultset">'+rows+'</div>':'<p>Please sign in</p>')+'</div></div></div></div>');
 main.ready.then(async()=>{
  fs.mkdirSync(shots,{recursive:true});
  const {tracker,overlay}=main.windows();
@@ -70,20 +74,29 @@ main.ready.then(async()=>{
  await pause(6500);ok('messages close by themselves',!overlay.isVisible());
 
  // Price checks: no request leaves this test, the address is captured instead.
- const opened=[];main.open.browser=u=>opened.push(u);main.open.window=u=>opened.push('window '+u);
+ const opened=[],browser=[];let answer=tradePage('Trade',Array.from({length:20},(_,i)=>result(i+1,48+i,'Divine')).join(''));
+ main.hooks.address=u=>{opened.push(u);return answer};main.open.browser=u=>browser.push(u);
  const query=()=>JSON.parse(new URL(opened.at(-1)).searchParams.get('q')).query,had=await count();
  t=await key('price',hammer({sockets:4,quality:20,corrupt:true}));await shot(overlay,'price-unique');let q=query();
  ok('unique price check opens straight away',opened.length===1&&q.name==='The Hammer of Faith'&&q.type==='Giant Maul'&&q.filters.equipment_filters.filters.rune_sockets.min===4&&q.filters.misc_filters.filters.corrupted.option==='true'&&!q.stats[0].filters.length&&q.stats.length===1,JSON.stringify(q)+t);
+ await pause(900);const site=()=>main.results().webContents,seen=()=>site().executeJavaScript('document.body.innerText');let page=await seen();
+ ok('prices show in the overlay',main.panel()&&overlay.isVisible()&&/48\s*×\s*Divine/.test(page)&&/listed 1 hours ago/.test(page)&&!/LOGO|NAV|SEARCH|Seller#|Fee/.test(page),page.slice(0,200));
+ ok('results sit under the stats',(()=>{const b=main.results().getBounds(),w=overlay.getBounds();return b.y>150&&b.y+b.height<=w.height&&b.height>w.height*.4})(),JSON.stringify(main.results().getBounds()));
+ ok('market price is shown',/About 12\.5 div before corrupting/.test(t)&&/801 listed, updated 2\d min ago/.test(t),t);
+ fs.writeFileSync(path.join(shots,'panel-results.png'),(await site().capturePage()).toPNG());
+ ok('panel does not take focus from the game',!overlay.isFocused());
+ await click('Open in browser');ok('can open the browser instead',browser.length===1);opened.pop();
  ok('league is in the address',new URL(opened[0]).origin==='https://www.pathofexile.com'&&/\/poe2\/Conquerors%20of%20Wraeclast$/.test(new URL(opened[0]).pathname));
  await js(overlay,'(()=>{const f=[...document.querySelectorAll(".filter")];f[1].querySelector("[type=checkbox]").checked=true;const n=f[1].querySelector("[type=number]");n.value=225})()');await click('Search again');q=query();
  ok('ticked stat and typed minimum are searched',JSON.stringify(q.stats[0].filters)==='[{"id":"explicit.stat_1509134228","value":{"min":225}}]',JSON.stringify(q));
  const monarch=['Item Class: Helmets','Rarity: Unique','The Hallowed Monarch','Lavish Crown','--------','Sockets: S','--------','Item Level: 80','--------','{ Corruption Enhancement }','+25(20-30) to Spirit','--------','{ Unique Modifier }','+12(10-15) to all Attributes','--------','Corrupted'].join('\r\n');
- await key('price',monarch);q=query();ok('corruption modifier is searched, either version',q.stats[1]?.type==='count'&&q.stats[1].filters.every(f=>/^enchant\./.test(f.id)&&f.value.min===22)||/^enchant\./.test(q.stats[0].filters[0]?.id)&&q.stats[0].filters[0].value.min===22,JSON.stringify(q));
+ answer=tradePage('Just a moment...','');t=await key('price',monarch);await pause(500);q=query();ok('human check is explained and the page left alone',/check you are human/.test(await js(overlay,'document.body.innerText'))&&/LOGO/.test(await seen()));ok('small prices show in chaos',/About 7 chaos/.test(t),t);answer=tradePage('Trade',result(1,3,'Chaos'));ok('corruption modifier is searched, either version',q.stats[1]?.type==='count'&&q.stats[1].filters.every(f=>/^enchant\./.test(f.id)&&f.value.min===22)||/^enchant\./.test(q.stats[0].filters[0]?.id)&&q.stats[0].filters[0].value.min===22,JSON.stringify(q));
  const ring=['Item Class: Rings','Rarity: Rare','Doom Loop','Sapphire Ring','--------','Item Level: 81','--------','{ Implicit Modifier }','+25(20-30)% to Cold Resistance','--------','{ Prefix Modifier "Hale" (Tier: 5) — Life }','+80(70-84) to maximum Life','{ Suffix Modifier "of the Fox" (Tier: 3) }','+33(31-35)% to Fire Resistance'].join('\r\n'),n0=opened.length;
- t=await key('price',ring);await shot(overlay,'price-rare');ok('rare lets you choose first',opened.length===n0&&/Choose what to search for/.test(t)&&/maximum Life/.test(t)&&/Fire Resistance/.test(t),t);
- await js(overlay,'document.querySelectorAll(".filter [type=checkbox]").forEach(b=>b.checked=true)');await click('Search trade site');q=query();
+ t=await key('price',ring);ok('no results panel until you search',!main.panel());await shot(overlay,'price-rare');ok('rare lets you choose first',opened.length===n0&&/Choose what to search for/.test(t)&&/maximum Life/.test(t)&&/Fire Resistance/.test(t),t);
+ await js(overlay,'document.querySelectorAll(".filter [type=checkbox]").forEach(b=>b.checked=true)');await click('Search');q=query();
  ok('rare search uses its category and stats',q.filters.type_filters.filters.category.option==='accessory.ring'&&q.filters.type_filters.filters.rarity.option==='nonunique'&&q.stats[0].filters.length===3&&q.stats[0].filters.some(f=>f.id==='implicit.stat_4220027924'&&f.value.min===22),JSON.stringify(q));
  t=await key('price','Item Class: Stackable Currency\r\nRarity: Currency\r\nVaal Orb\r\n--------\r\nStack Size: 1/20');ok('currency is explained',/Bulk Item Exchange/.test(t),t);
+ await key('price',hammer({sockets:3}));ok('panel opens again',main.panel());await key('price','');ok('same key over nothing closes the panel',!overlay.isVisible()&&!main.panel());
  ok('price checks do not change trades',await count()===had);
 
  const says=()=>js(tracker,'document.getElementById("appUpdate").textContent'),push=async ms=>{await js(tracker,'document.getElementById("appUpdate").click()');await pause(ms);return says()};
@@ -103,11 +116,11 @@ main.ready.then(async()=>{
  const before=copies;main.windows().overlay.hide();
  if(win){game.hide();tracker.show();tracker.focus();await pause(700);native.press([[0x75,0x40,0],[0x75,0x40,2]]);await pause(600);ok('keys do nothing outside the game',copies===before)}
  main.openSettings();await pause(900);const s=main.settingsWindow();await shot(s,'settings');
- ok('duplicate keys refused',/different/.test(await js(s,'overlay.setKeys({buy:"F9",result:"F9",price:"F8",league:"X",prices:"browser"})')));
- ok('keys can be changed',await js(s,'overlay.setKeys({buy:"F9",result:"F7",price:"F8",league:"Conquerors of Wraeclast",prices:"browser"})')===''&&main.config().buy==='F9');
+ ok('duplicate keys refused',/different/.test(await js(s,'overlay.setKeys({buy:"F9",result:"F9",price:"F8",league:"X",show:"browser"})')));
+ ok('keys can be changed',await js(s,'overlay.setKeys({buy:"F9",result:"F7",price:"F8",league:"Conquerors of Wraeclast",show:"browser"})')===''&&main.config().buy==='F9');
  s.close();await key('buy',hammer({dmg:244,note:'~b/o 8 divine'}));ok('new key works',(await row(0)).buy===8);
  await pause(300);ok('backup file written',JSON.parse(fs.readFileSync(path.join(dir,'trades-backup.json'))).rows.length>4);
  tracker.show();await pause(400);await shot(tracker,'tracker');
  console.log(failed?failed+' FAILED':'ALL PASSED');app.exit(failed?1:0)
 }).catch(e=>{console.error(e);app.exit(1)});
-setTimeout(()=>{console.log('TIMED OUT');app.exit(1)},150000);
+setTimeout(()=>{console.log('TIMED OUT');app.exit(1)},240000);

@@ -1,11 +1,11 @@
-const {app,BrowserWindow,globalShortcut,clipboard,ipcMain,screen,Tray,Menu,protocol,net,shell}=require('electron');
-const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),native=require('./native'),trade=require('./trade'),createUpdater=require('./updater');
-const GAME='Path of Exile 2',HOME='tracker://app/index.html',WIDTH=440;
+const {app,BrowserWindow,globalShortcut,clipboard,ipcMain,screen,Tray,Menu,protocol,net,shell,WebContentsView}=require('electron');
+const fs=require('fs'),path=require('path'),{pathToFileURL}=require('url'),native=require('./native'),trade=require('./trade'),createUpdater=require('./updater'),createPrices=require('./prices');
+const GAME='Path of Exile 2',HOME='tracker://app/index.html',WIDTH=440,PANEL=520;
 const file=n=>path.join(__dirname,n),pause=ms=>new Promise(r=>setTimeout(r,ms));
 let tracker,overlay,settings,tray,quitting=false,config,configPath,registered=false,busy=false,lastPress=0,game=0;
-const KEYS=['buy','result','price'],defaults={buy:'F6',result:'F7',price:'F8',league:'Conquerors of Wraeclast',prices:'browser',x:null,y:null};
-const hooks={engine:null};let updater=null;
-let priced=null,tradeWindow=null;const open={browser:url=>shell.openExternal(url),window:showTrade};
+const KEYS=['buy','result','price'],defaults={buy:'F6',result:'F7',price:'F8',league:'Conquerors of Wraeclast',show:'panel',x:null,y:null};
+const hooks={engine:null,address:u=>u,loadPrices:undefined};let updater=null;
+let priced=null,results=null,panel=false,top=0,side='right',market;const open={browser:url=>shell.openExternal(url),panel:showPanel};
 
 // A fixed address keeps saved trades in place when the app is updated.
 protocol.registerSchemesAsPrivileged([{scheme:'tracker',privileges:{standard:true,secure:true}}]);
@@ -28,44 +28,55 @@ async function backup(){
  }catch{}
 }
 
+const areaNow=()=>screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+let area=null;
 function place(height){
- const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+ if(!panel||!area)area=areaNow();
+ if(panel){
+  top=Math.min(height,Math.round(area.height*.55));
+  overlay.setBounds({x:side==='left'?area.x:area.x+area.width-PANEL,y:area.y,width:PANEL,height:area.height});
+  results.setBounds({x:1,y:top,width:PANEL-2,height:area.height-top-1});return
+ }
+ top=height;
  const inside=config.x!==null&&config.x>=area.x&&config.x+WIDTH<=area.x+area.width&&config.y>=area.y&&config.y<area.y+area.height-80;
  const h=Math.min(height,area.height-32),x=inside?config.x:Math.round(area.x+(area.width-WIDTH)/2),y=Math.min(inside?config.y:area.y+64,area.y+area.height-h);
  overlay.setBounds({x,y,width:WIDTH,height:h})
 }
-function present(view){if(view)overlay.webContents.send('view',view)}
+function present(view){if(!view)return;if(view.type!=='price'||!view.searched){panel=false;results?.setVisible(false)}overlay.webContents.send('view',view)}
 function dismiss(){
- const focused=overlay.isFocused();overlay.hide();
+ const focused=overlay.isFocused();overlay.hide();panel=false;results?.setVisible(false);
  if(focused&&game)native.focus(game)
 }
 
-// Price checks open the official trade page with the search filled in. The page does the searching.
-function showTrade(url){
- if(!tradeWindow){
-  const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,width=Math.min(1100,area.width-64),height=Math.min(900,area.height-64);
-  tradeWindow=new BrowserWindow({x:area.x+16,y:area.y+Math.round((area.height-height)/2),width,height,show:false,alwaysOnTop:true,title:'Trade site',backgroundColor:'#0c1016',autoHideMenuBar:true,webPreferences:{partition:'persist:trade'}});
-  tradeWindow.removeMenu();tradeWindow.setAlwaysOnTop(true,'screen-saver');
-  const page=tradeWindow.webContents;
+// Price checks load the official trade page with the search filled in. The page does the searching.
+// In the panel, trade.css only changes how that page looks. Nothing here reads its contents.
+function showPanel(url){
+ if(!results){
+  results=new WebContentsView({webPreferences:{partition:'persist:trade'}});results.setBackgroundColor('#0c1016');
+  const page=results.webContents,css=fs.readFileSync(file('trade.css'),'utf8');
   page.session.setPermissionRequestHandler((w,p,done)=>done(false));
   page.setWindowOpenHandler(({url})=>{if(/^https:/.test(url))shell.openExternal(url);return {action:'deny'}});
   page.on('will-navigate',e=>{if(!/^https:/.test(e.url))e.preventDefault()});
-  page.on('before-input-event',(e,k)=>{if(k.type==='keyDown'&&k.key==='Escape')tradeWindow.close()});
-  tradeWindow.on('closed',()=>{tradeWindow=null;if(game)native.focus(game)})
+  page.on('dom-ready',()=>page.insertCSS(css,{cssOrigin:'user'}).catch(()=>{}));
+  page.on('page-title-updated',(e,title)=>overlay.webContents.send('tradeStatus',/just a moment/i.test(title)?'check':''));
+  page.on('before-input-event',(e,k)=>{if(k.type==='keyDown'&&k.key==='Escape')dismiss()});
+  overlay.contentView.addChildView(results)
  }
- tradeWindow.loadURL(url).catch(()=>{});tradeWindow.showInactive();overlay.moveTop()
+ overlay.webContents.send('tradeStatus','');panel=true;results.setVisible(true);place(top);
+ results.webContents.loadURL(url).catch(()=>{})
 }
 async function priceCheck(text){
  const result=trade.check(text);
  if(result.error){priced=null;return {type:'message',title:'Nothing to price check',text:result.error}}
  priced=result;
+ const at=screen.getCursorScreenPoint(),all=areaNow();side=at.x<all.x+all.width/2?'right':'left';area=all;top=0;
  if(result.auto)search();
- return {type:'price',title:result.auto?'Price check opened':'Choose what to search for',item:await ask('describe',text),corrupted:result.item.corrupted,filters:result.filters,unknown:result.unknown,searched:result.auto,where:config.prices,league:config.league}
+ return {type:'price',title:result.auto?'Price check':'Choose what to search for',market:await market.find(result.item,config.league),maxTop:Math.round(all.height*.55),item:await ask('describe',text),corrupted:result.item.corrupted,filters:result.filters,unknown:result.unknown,searched:result.auto,where:config.show,league:config.league}
 }
-function search(choices){
+function search(choices,where=config.show){
  if(!priced)return;
  for(const c of choices||[]){const f=priced.filters[c.i];if(f){f.on=!!c.on;f.min=Number.isFinite(c.min)?c.min:null}}
- open[config.prices](trade.address(priced,config.league))
+ open[where](hooks.address(trade.address(priced,config.league)))
 }
 
 // One key press sends one Ctrl+C, the same as copying the item by hand.
@@ -86,7 +97,7 @@ async function pressed(which){
  if(repeat||busy)return;
  const front=native.foreground();if(front.title!==GAME)return;
  busy=true;game=front.handle;
- try{const text=await copyItem();present(which==='price'?await priceCheck(text):await ask(which,text))}
+ try{const text=await copyItem();if(which==='price'&&panel&&!text){dismiss();return}present(which==='price'?await priceCheck(text):await ask(which,text))}
  catch(e){present({type:'message',title:'Something went wrong',text:String(e.message||e)})}
  finally{busy=false}
 }
@@ -129,33 +140,34 @@ async function start(){
  overlay.setAlwaysOnTop(true,'screen-saver');lock(overlay);
  overlay.on('close',e=>{if(!quitting){e.preventDefault();overlay.hide()}});
  let moving=false;overlay.on('will-move',()=>moving=true);
- overlay.on('moved',()=>{if(!moving)return;moving=false;[config.x,config.y]=overlay.getPosition();saveConfig()});
+ overlay.on('moved',()=>{if(!moving)return;moving=false;if(panel)return;[config.x,config.y]=overlay.getPosition();saveConfig()});
  ipcMain.on('height',(e,h)=>{if(e.sender!==overlay.webContents)return;place(Math.ceil(h));if(!overlay.isVisible())overlay.showInactive()});
  ipcMain.on('hide',e=>{if(e.sender===overlay.webContents)dismiss()});
  ipcMain.on('act',async(e,a)=>{
   if(e.sender!==overlay.webContents)return;
   if(a.do==='search'){search(a.choices);return}
+  if(a.do==='browser'){search(a.choices,'browser');return}
   if(a.do==='check'){try{present(await priceCheck(a.source))}catch(err){present({type:'message',title:'Something went wrong',text:String(err.message||err)})}return}
   try{present(await ask('act',a));backup()}catch(err){present({type:'message',title:'Something went wrong',text:String(err.message||err)})}
   if(a.done&&overlay.isFocused()&&game)native.focus(game)
  });
- ipcMain.handle('keys',()=>Object.fromEntries([...KEYS,'league','prices'].map(k=>[k,config[k]])));
+ ipcMain.handle('keys',()=>Object.fromEntries([...KEYS,'league','show'].map(k=>[k,config[k]])));
  ipcMain.handle('setKeys',(e,k)=>{
   if(!KEYS.every(x=>k[x]))return 'Choose a key for each action.';
   if(new Set(KEYS.map(x=>k[x])).size<KEYS.length)return 'Use a different key for each action.';
   if(!k.league.trim())return 'Enter the league name shown on the trade site.';
   const old={...config};globalShortcut.unregisterAll();
-  for(const x of KEYS)config[x]=k[x];config.league=k.league.trim();config.prices=k.prices==='window'?'window':'browser';const failed=register();globalShortcut.unregisterAll();registered=false;
+  for(const x of KEYS)config[x]=k[x];config.league=k.league.trim();config.show=k.show==='browser'?'browser':'panel';const failed=register();globalShortcut.unregisterAll();registered=false;
   if(failed.length){const bad=failed.map(x=>k[x]).join(' and ');Object.assign(config,old);return bad+' cannot be used. Another program may be using it.'}
   saveConfig();return ''
  });
  await Promise.all([tracker.loadURL(HOME),overlay.loadFile(file('overlay.html'))]);
  tray=new Tray(file('icon.png'));tray.setToolTip('PoE 2 profit tracker');tray.setContextMenu(Menu.buildFromTemplate(menu));tray.on('click',showTracker);
- setInterval(watchGame,300);setInterval(backup,60000);
+ market=createPrices(hooks.loadPrices);market.refresh();setInterval(watchGame,300);setInterval(backup,60000);
  if(updater){setTimeout(()=>updater.check(false),3000);setInterval(()=>updater.check(false),6*3600e3)}
 }
 app.on('before-quit',()=>{quitting=true});
 app.on('will-quit',()=>globalShortcut.unregisterAll());
 app.on('window-all-closed',()=>app.quit());
 const ready=app.whenReady().then(start);
-module.exports={ready,hooks,updater:()=>updater,windows:()=>({tracker,overlay}),pressed,config:()=>config,open,tradeWindow:()=>tradeWindow,openSettings,settingsWindow:()=>settings};
+module.exports={ready,hooks,updater:()=>updater,windows:()=>({tracker,overlay}),pressed,config:()=>config,open,results:()=>results,panel:()=>panel,openSettings,settingsWindow:()=>settings};

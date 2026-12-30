@@ -27,7 +27,7 @@ button:hover{background:#253142}button:active{transform:scale(.98)}
 <div id="box"><header><h1 id="title" role="status"></h1><button id="close" aria-label="Close">✕</button></header><main id="main"></main></div>
 <script>
 const box=document.getElementById('box'),main=document.getElementById('main');
-let timer,hover=false,view;
+let timer,hover=false,view,hint=null;
 function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!==null&&k!==undefined&&k!==''));return e}
 const button=(text,action,primary)=>el('button',{textContent:text,className:primary?'primary':'',onclick:()=>overlay.act(action)});
 function item(i){const icon=el('div');icon.innerHTML=i.icon;return el('div',{className:'item'},icon,el('div',{},el('b',{textContent:i.name}),el('small',{textContent:i.facts})))}
@@ -57,17 +57,23 @@ const parts={
    if(min)min.oninput=()=>{on.checked=true};
    return {i,on,min,row:el('div',{className:'filter'},el('label',{},on,el('span',{textContent:f.text,className:f.added?'diff':''})),min)}
   });
-  const go=el('button',{textContent:v.searched?'Search again':'Search trade site',className:'primary',onclick:()=>{overlay.act({do:'search',choices:rows.map(r=>({i:r.i,on:r.on.checked,min:r.min?r.min.valueAsNumber:null}))});go.textContent='Search again'}});
-  return [item(v.item),el('p',{textContent:(v.searched?(v.where==='window'?'The trade site is open beside this. ':'The trade site is open in your browser. '):'')+'Searching '+(v.corrupted?'corrupted':'uncorrupted')+' items in '+v.league+'. Tick the stats that matter and set the lowest value to accept.'}),
-   rows.length?el('div',{className:'filters rolls'},...rows.map(r=>r.row)):null,v.unknown.length?el('small',{textContent:'Not searchable: '+v.unknown.join('; ')}):null,el('div',{className:'row'},go)]
+  const choices=()=>rows.map(r=>({i:r.i,on:r.on.checked,min:r.min?r.min.valueAsNumber:null}));
+  const go=el('button',{textContent:v.searched?'Search again':'Search',className:'primary',onclick:()=>{overlay.act({do:'search',choices:choices()});go.textContent='Search again'}});
+  hint=el('p',{hidden:true,textContent:'The trade site wants to check you are human. Complete it below, or use Open in browser.'});
+  return [item(v.item),v.market?el('div',{},el('strong',{textContent:'About '+v.market.price+(v.corrupted?' before corrupting':'')}),el('div',{},el('small',{textContent:'poe.ninja, '+v.market.listed+' listed, updated '+v.market.age+' ago'}))):null,
+   el('p',{textContent:(v.corrupted?'Corrupted':'Uncorrupted')+' items in '+v.league+'. Tick the stats that matter.'}),
+   rows.length?el('div',{className:'filters rolls'},...rows.map(r=>r.row)):null,v.unknown.length?el('small',{textContent:'Not searchable: '+v.unknown.join('; ')}):null,
+   el('div',{className:'row'},go,v.where==='browser'?null:el('button',{textContent:'Open in browser',onclick:()=>overlay.act({do:'browser',choices:choices()})})),hint]
  },
  done:v=>[item(v.item),v.detail?el('div',{className:'rolls',textContent:v.detail}):null,v.needsPrice?price(v,true):null,
   el('p',{textContent:(v.cost?'Total cost '+v.cost+' div. ':'')+left(v)+'.'}),el('div',{className:'row'},button('Check price',{do:'check',source:v.source}),button('Undo',{do:'undo',done:true}))]
 };
-function arm(){clearTimeout(timer);if(view&&!hover&&!document.hasFocus()&&(view.type==='message'||(view.type==='bought'||view.type==='done')&&!view.needsPrice||view.type==='price'&&view.searched))timer=setTimeout(()=>overlay.hide(),view.type==='message'?5000:view.type==='price'?15000:7000)}
+function arm(){clearTimeout(timer);if(view&&!hover&&!document.hasFocus()&&(view.type==='message'||(view.type==='bought'||view.type==='done')&&!view.needsPrice||view.type==='price'&&view.searched&&view.where==='browser'))timer=setTimeout(()=>overlay.hide(),view.type==='message'?5000:view.type==='price'?15000:7000)}
 overlay.onView(v=>{
  view=v;hover=false;document.getElementById('title').textContent=v.title;main.replaceChildren(...parts[v.type](v).filter(Boolean));main.scrollTop=0;
- box.style.maxHeight='none';overlay.height(Math.min(box.offsetHeight,760));box.style.maxHeight='';arm()
+ box.style.maxHeight=(v.maxTop||760)+'px';overlay.height(box.offsetHeight);if(!v.maxTop)box.style.maxHeight='';arm()
+});
+overlay.onStatus(s=>{if(hint&&view?.type==='price'){hint.hidden=s!=='check';overlay.height(box.offsetHeight)}
 });
 document.onmouseenter=()=>{hover=true;arm()};document.onmouseleave=()=>{hover=false;arm()};window.onblur=arm;window.onfocus=arm;
 document.getElementById('close').onclick=()=>overlay.hide();

@@ -1,0 +1,24 @@
+/* Turns the official trade page into a short price list for the overlay panel.
+   It applies only once results are showing, so sign-in, human checks and errors look normal. */
+html:has(#trade .resultset>.row .price){background:#0c1016!important;scrollbar-color:#738297 #0c1016!important}
+body:has(#trade .resultset>.row .price){background:#0c1016!important;width:auto!important;min-width:0!important;margin:0!important;padding:0!important}
+body:has(#trade .resultset>.row .price) *{text-shadow:none!important}
+body:has(#trade .resultset>.row .price) :has(#trade){display:block!important;width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;background:none!important;border:0!important;float:none!important;position:static!important}
+body:has(#trade .resultset>.row .price) :not(:has(#trade)):not(#trade):not(#trade *){display:none!important}
+#trade:has(.resultset>.row .price) :is(.trade__navigation,.top,.layout-btn),#trade:has(.resultset>.row .price)>.top-btn{display:none!important}
+#trade:has(.resultset>.row .price),#trade:has(.resultset>.row .price) :is(.results,.resultset){width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;background:none!important}
+#trade:has(.resultset>.row .price) .row-total{margin:0!important;padding:8px 16px!important;width:auto!important}
+#trade:has(.resultset>.row .price) .row-total h3{margin:0!important;font:14px system-ui!important;text-align:left!important;color:#b5bfcd!important}
+.resultset>.row:has(.price){display:block!important;margin:0!important;padding:0 16px!important;width:auto!important;height:auto!important;min-height:0!important;background:none!important;border:0!important;border-top:1px solid #313b48!important;overflow:hidden!important}
+.resultset>.row:has(.price):hover{background:#151c26!important}
+.resultset>.row:has(.price) :is(.left,.middle){display:none!important}
+.resultset>.row:has(.price):hover .middle{display:block!important;position:fixed!important;z-index:9;left:0!important;bottom:0!important;width:100%!important;max-height:60vh!important;overflow:hidden!important;float:none!important;margin:0!important;padding:0!important;background:#000!important;pointer-events:none!important}
+.resultset>.row:has(.price) .right{all:unset!important;display:block!important}
+.resultset>.row:has(.price) .details{all:unset!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important;align-items:center!important;gap:8px!important;min-height:36px!important;color:#b5bfcd!important}
+.resultset>.row .details .price,.resultset>.row .details .price>*{all:unset!important;color:#f4f6f9!important;white-space:nowrap!important}
+.resultset>.row .details .price *{font:600 15px system-ui!important}
+.resultset>.row .details :is(.price>:nth-child(n+2),.price-label,.price br,.character-name,.ignore-btn,.price button,.info a){display:none!important}
+.resultset>.row .details .price img{width:20px!important;height:20px!important;vertical-align:middle!important}
+.resultset>.row .details .info,.resultset>.row .details .info *:not(a){all:unset!important;font:14px system-ui!important;color:#b5bfcd!important}
+.resultset>.row .details :is(.btns,.btn-group){all:unset!important}
+.resultset>.row .details .direct-btn{font:13px system-ui!important;padding:4px 8px!important;margin:0!important}

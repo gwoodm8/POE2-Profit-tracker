@@ -61,7 +61,9 @@ Changing the storage key or renaming fields would lose the user's trades. Old sa
 - `bridge.js` runs inside `index.html` and calls its functions directly, so both share one trade list. It uses `db`, `editing`, `parse`, `readMods`, `sameItem`, `detect`, `detected`, `baseOf`, `qualityOf`, `qualityKind`, `qualityWords`, `listingFromText`, `itemIcon`, `cost`, `fmt`, `persist` and the element ids `editor` and `ledger`. If you rename or change one, update `bridge.js` too.
 - `main.js` handles windows and key binds. `native.js` holds the only Windows calls. Each key press sends one Ctrl+C to the game and nothing else. Do not add clicks, mouse movement, several game actions per key or memory reading, because those risk breaking the game's rules.
 - The keys are active only while a window titled `Path of Exile 2` is in front.
-- F8 checks a price. `trade.js` turns the copied text into a filled-in search and opens the official trade page, in the browser or in a window over the game. Do not call `/api/trade2/` directly: GGG's developer page does not allow use of its undocumented website APIs. Do not read prices off the page either.
+- F8 checks a price. `trade.js` turns the copied text into a filled-in search. The overlay loads the official trade page with it in a side panel, or in the browser if the user chooses that. `trade.css` restyles that page into a short price list. It must stay styling only: do not call `/api/trade2/` directly, because GGG's developer page does not allow use of its undocumented website APIs, and do not extract prices from the page.
+- If the trade site changes its layout, `trade.css` stops matching and the page appears unstyled. Update the class names there and the sample page in `test/e2e.js`.
+- The market price for uncorrupted uniques comes from poe.ninja's documented economy feed. poe.ninja asks desktop apps not to call it from users' PCs, so the `Prices` workflow runs `tools/prices.mjs` hourly and replaces the single file on the `prices` branch. The app reads that file.
 - `stats.json` maps stat text to trade site ids. It comes from Exiled Exchange 2 (MIT, see `THIRD-PARTY.txt`). After a game patch, rebuild it with `make-stats.py`. Some stats have separate local and global ids, so the search accepts either.
 - The league is a setting. Update the default in `main.js` when a new league starts.
 - The app has its own saved trades, separate from the website. The user moves them with Export and Import backup. Keep the `tracker://app/` address, or the app's trades are lost.
@@ -113,6 +115,7 @@ Apply the user's Website Design & Anti-AI-Cliché Rule Book to tracker changes.
 
 Newest first.
 
+- 2026-12-30, Claude: price checks now show the trade results and a poe.ninja price inside the overlay.
 - 2026-12-30, Claude: added an update button to the Windows app and automatic releases for it.
 - 2026-12-30, Claude: added a price check key that opens a filled-in search on the official trade page.
 - 2026-12-30, Claude: added the Windows overlay in `overlay/` with key binds for buying and recording Vaal Orb results.
