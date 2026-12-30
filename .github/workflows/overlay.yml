@@ -17,6 +17,18 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      - name: Install and start the built app
+        shell: pwsh
+        run: |
+          Start-Process dist\PoE2-Profit-Tracker-Setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'PoE 2 Profit Tracker.exe' | Select-Object -First 1
+          Write-Host "Installed: $($exe.FullName)"
+          Start-Process $exe.FullName
+          Start-Sleep 15
+          $saved = Get-ChildItem $env:APPDATA -Recurse -Depth 1 -Filter 'trades-backup.json'
+          $running = Get-Process 'PoE 2 Profit Tracker' -ErrorAction SilentlyContinue
+          Write-Host "Running: $($running.Count) Saved file: $($saved.FullName)"
+          if (-not $saved -or -not $running) { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
