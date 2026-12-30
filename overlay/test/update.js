@@ -1,7 +1,7 @@
 // Installs nothing itself: presses the update button in the installed app and checks it becomes the released version.
 // Usage: node test/update.js "<path to the installed exe>" <expected version>
 const {spawn,execFileSync}=require('child_process'),pause=ms=>new Promise(r=>setTimeout(r,ms)),[,,exe,expected]=process.argv,PORT=9333;
-const version=()=>{try{return execFileSync('powershell',['-NoProfile','-Command',`(Get-Item '${exe}').VersionInfo.ProductVersion`]).toString().trim()}catch{return ''}};
+const version=()=>{try{return execFileSync('powershell',['-NoProfile','-Command',`(Get-Item '${exe}').VersionInfo.ProductVersion`]).toString().trim().split('.').slice(0,3).join('.')}catch{return ''}};
 const stop=()=>{try{execFileSync('taskkill',['/F','/T','/IM','PoE 2 Profit Tracker.exe'])}catch{}};
 async function connect(){
  for(let i=0;i<40;i++){
